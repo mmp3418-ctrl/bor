@@ -1,6 +1,16 @@
 export type Locale = "ar" | "en";
 export type ThemeMode = "light" | "dark";
-export type StockFilter = "all" | "gainers" | "losers";
+export type StockFilter = "all" | "gainers" | "losers" | "notes";
+export type StockSort = "default" | "price_desc" | "gainers" | "losers";
+export type StockSector =
+  | "technology"
+  | "finance"
+  | "healthcare"
+  | "energy"
+  | "consumer"
+  | "industrial"
+  | "automotive"
+  | "other";
 
 export interface PlatformSettings {
   platform_name: string;
@@ -13,6 +23,8 @@ export interface StockRow {
   symbol: string;
   name?: string | null;
   company_name?: string | null;
+  sector?: string | null;
+  category?: string | null;
   enabled?: boolean | null;
   is_active?: boolean | null;
   active?: boolean | null;
@@ -66,6 +78,8 @@ export interface StockProfile {
 export interface StockData {
   symbol: string;
   name: string;
+  nameAr?: string;
+  sector: StockSector;
   quote: StockQuote | null;
   profile: StockProfile | null;
   notesCount: number;

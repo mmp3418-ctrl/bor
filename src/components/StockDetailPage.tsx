@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useApp } from "@/context/AppProviders";
 import { formatPrice, toLyd } from "@/lib/format";
+import { sectorLabel } from "@/lib/sectors";
 import { supabase } from "@/lib/supabase";
 import type { StockData, StockNote } from "@/lib/types";
 import { ChangeBadge } from "./ChangeBadge";
@@ -101,13 +102,20 @@ export function StockDetailPage({
       <div className="mt-6 rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-teal-50/40 p-6 dark:border-slate-800 dark:from-slate-900 dark:to-teal-950/20 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className="inline-flex rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold tracking-wide text-white dark:bg-teal-700">
-              {stock.symbol}
-            </span>
-            <h1 className="mt-3 text-3xl font-extrabold text-slate-900 dark:text-white">{stock.name}</h1>
-            {stock.profile?.industry && (
-              <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{stock.profile.industry}</p>
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold tracking-wide text-white dark:bg-teal-700">
+                {stock.symbol}
+              </span>
+              <span className="inline-flex rounded-md bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
+                {sectorLabel(stock.sector, locale)}
+              </span>
+            </div>
+            <h1 className="mt-3 text-3xl font-extrabold text-slate-900 dark:text-white">
+              {locale === "ar" && stock.nameAr ? stock.nameAr : stock.name}
+            </h1>
+            {locale === "ar" && stock.nameAr ? (
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{stock.name}</p>
+            ) : null}
           </div>
           <div className="text-end">
             <p className="text-3xl font-extrabold tabular-nums text-slate-900 dark:text-white">

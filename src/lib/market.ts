@@ -1,4 +1,4 @@
-import { ENV, MARKET_API_BASE } from "./constants";
+import { ENV, MARKET_API_BASE, MARKET_BATCH_SIZE } from "./constants";
 import type { MarketNewsItem, StockProfile, StockQuote } from "./types";
 
 type RawQuote = {
@@ -35,7 +35,7 @@ async function marketFetch<T>(path: string, fallback: T): Promise<T> {
     const separator = path.includes("?") ? "&" : "?";
     const url = `${MARKET_API_BASE}${path}${separator}token=${ENV.FINNHUB_API_KEY}`;
     const res = await fetch(url, {
-      next: { revalidate: 60 },
+      next: { revalidate: 120 },
       headers: { Accept: "application/json" },
     });
     if (!res.ok) return fallback;
@@ -44,6 +44,20 @@ async function marketFetch<T>(path: string, fallback: T): Promise<T> {
   } catch {
     return fallback;
   }
+}
+
+async function mapInBatches<T, R>(
+  items: T[],
+  batchSize: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    const chunk = items.slice(i, i + batchSize);
+    const chunkResults = await Promise.all(chunk.map(mapper));
+    results.push(...chunkResults);
+  }
+  return results;
 }
 
 export async function fetchQuote(symbol: string): Promise<StockQuote | null> {
@@ -96,23 +110,19 @@ export async function fetchMarketNews(): Promise<MarketNewsItem[]> {
 export async function fetchQuotesBatch(
   symbols: string[],
 ): Promise<Record<string, StockQuote | null>> {
-  const entries = await Promise.all(
-    symbols.map(async (symbol) => {
-      const quote = await fetchQuote(symbol);
-      return [symbol, quote] as const;
-    }),
-  );
+  const entries = await mapInBatches(symbols, MARKET_BATCH_SIZE, async (symbol) => {
+    const quote = await fetchQuote(symbol);
+    return [symbol, quote] as const;
+  });
   return Object.fromEntries(entries);
 }
 
 export async function fetchProfilesBatch(
   symbols: string[],
 ): Promise<Record<string, StockProfile | null>> {
-  const entries = await Promise.all(
-    symbols.map(async (symbol) => {
-      const profile = await fetchProfile(symbol);
-      return [symbol, profile] as const;
-    }),
-  );
+  const entries = await mapInBatches(symbols, MARKET_BATCH_SIZE, async (symbol) => {
+    const profile = await fetchProfile(symbol);
+    return [symbol, profile] as const;
+  });
   return Object.fromEntries(entries);
 }

@@ -4,7 +4,14 @@ import {
   DEFAULT_STOCKS,
   DEFAULT_USD_TO_LYD,
 } from "./constants";
-import { fetchMarketNews, fetchProfile, fetchQuote, fetchQuotesBatch, fetchProfilesBatch } from "./market";
+import {
+  fetchMarketNews,
+  fetchProfile,
+  fetchProfilesBatch,
+  fetchQuote,
+  fetchQuotesBatch,
+} from "./market";
+import { getCuratedMeta, resolveSector } from "./sectors";
 import { supabase } from "./supabase";
 import type {
   MarketNewsItem,
@@ -13,6 +20,7 @@ import type {
   StockData,
   StockNote,
   StockRow,
+  StockSector,
 } from "./types";
 
 function isStockActive(row: StockRow): boolean {
@@ -20,8 +28,13 @@ function isStockActive(row: StockRow): boolean {
   return true;
 }
 
-function resolveStockName(row: StockRow, fallbackSymbol: string): string {
-  return row.name || row.company_name || fallbackSymbol;
+function resolveStockName(row: StockRow | undefined, symbol: string, profileName?: string): string {
+  if (profileName) return profileName;
+  if (row?.name) return row.name;
+  if (row?.company_name) return row.company_name;
+  const curated = getCuratedMeta(symbol);
+  if (curated) return curated.name;
+  return symbol;
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings> {
@@ -57,20 +70,41 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   }
 }
 
+/** Merge curated market universe with any active Supabase stocks. */
 export async function getActiveStocks(): Promise<StockRow[]> {
+  const bySymbol = new Map<string, StockRow>();
+
+  for (const stock of DEFAULT_STOCKS) {
+    bySymbol.set(stock.symbol.toUpperCase(), {
+      symbol: stock.symbol.toUpperCase(),
+      name: stock.name,
+      sector: stock.sector,
+      enabled: true,
+    });
+  }
+
   try {
     const { data, error } = await supabase.from("stocks").select("*");
-    if (error || !data || data.length === 0) {
-      return DEFAULT_STOCKS.map((s) => ({ symbol: s.symbol, name: s.name, enabled: true }));
+    if (!error && data && data.length > 0) {
+      for (const raw of data as StockRow[]) {
+        if (!raw.symbol || !isStockActive(raw)) continue;
+        const symbol = raw.symbol.toUpperCase();
+        const existing = bySymbol.get(symbol);
+        bySymbol.set(symbol, {
+          ...existing,
+          ...raw,
+          symbol,
+          name: raw.name || raw.company_name || existing?.name || symbol,
+          sector: raw.sector || raw.category || existing?.sector || null,
+          enabled: true,
+        });
+      }
     }
-    const active = (data as StockRow[]).filter(isStockActive).filter((s) => !!s.symbol);
-    if (active.length === 0) {
-      return DEFAULT_STOCKS.map((s) => ({ symbol: s.symbol, name: s.name, enabled: true }));
-    }
-    return active;
   } catch {
-    return DEFAULT_STOCKS.map((s) => ({ symbol: s.symbol, name: s.name, enabled: true }));
+    // keep curated list silently
   }
+
+  return Array.from(bySymbol.values()).sort((a, b) => a.symbol.localeCompare(b.symbol));
 }
 
 export async function getStockNotes(symbol?: string): Promise<StockNote[]> {
@@ -147,6 +181,30 @@ export async function getNewsVisibilityMap(): Promise<{
   }
 }
 
+function toStockData(
+  symbol: string,
+  row: StockRow | undefined,
+  quote: StockData["quote"],
+  profile: StockData["profile"],
+  notesCount: number,
+): StockData {
+  const curated = getCuratedMeta(symbol);
+  const sector: StockSector = resolveSector(
+    symbol,
+    row?.sector || row?.category,
+    profile?.industry,
+  );
+  return {
+    symbol,
+    name: resolveStockName(row, symbol, profile?.name),
+    nameAr: curated?.nameAr,
+    sector,
+    quote,
+    profile,
+    notesCount,
+  };
+}
+
 export async function getEnrichedStocks(): Promise<StockData[]> {
   const rows = await getActiveStocks();
   const symbols = rows.map((r) => r.symbol.toUpperCase());
@@ -158,14 +216,13 @@ export async function getEnrichedStocks(): Promise<StockData[]> {
 
   return rows.map((row) => {
     const symbol = row.symbol.toUpperCase();
-    const profile = profiles[symbol];
-    return {
+    return toStockData(
       symbol,
-      name: profile?.name || resolveStockName(row, symbol),
-      quote: quotes[symbol] || null,
-      profile: profile || null,
-      notesCount: noteCounts[symbol] || 0,
-    };
+      row,
+      quotes[symbol] || null,
+      profiles[symbol] || null,
+      noteCounts[symbol] || 0,
+    );
   });
 }
 
@@ -176,24 +233,19 @@ export async function getEnrichedStock(symbol: string): Promise<{
   const upper = symbol.toUpperCase();
   const rows = await getActiveStocks();
   const row = rows.find((r) => r.symbol.toUpperCase() === upper);
+  const curated = getCuratedMeta(upper);
   const [quote, profile, notes] = await Promise.all([
     fetchQuote(upper),
     fetchProfile(upper),
     getStockNotes(upper),
   ]);
 
-  if (!row && !quote && !profile) {
+  if (!row && !curated && !quote && !profile) {
     return { stock: null, notes: [] };
   }
 
   return {
-    stock: {
-      symbol: upper,
-      name: profile?.name || (row ? resolveStockName(row, upper) : upper),
-      quote,
-      profile,
-      notesCount: notes.length,
-    },
+    stock: toStockData(upper, row, quote, profile, notes.length),
     notes,
   };
 }
