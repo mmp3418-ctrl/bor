@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 
 /**
- * Subscribes to Supabase postgres_changes for the given tables and
- * also runs a safe periodic refresh as a fallback if Realtime drops.
+ * Subscribes to Supabase postgres_changes and keeps a silent periodic refresh.
+ * Empty tables / channel hiccups never surface as UI connection errors.
  */
 export function useRealtimeRefresh({
   channelName,
@@ -30,7 +30,7 @@ export function useRealtimeRefresh({
     const run = () => {
       if (cancelled) return;
       void Promise.resolve(onRefreshRef.current()).catch(() => {
-        // silent
+        // silent — empty tables and transient failures stay invisible
       });
     };
 
@@ -42,7 +42,13 @@ export function useRealtimeRefresh({
         () => run(),
       );
     }
-    channel.subscribe();
+
+    channel.subscribe((status) => {
+      // Keep polling even if realtime briefly fails; never show connection UI.
+      if (status === "SUBSCRIBED" && !cancelled) {
+        // connected — optional no-op
+      }
+    });
 
     const timer = window.setInterval(run, intervalMs);
 

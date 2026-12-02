@@ -11,6 +11,6 @@ export async function GET() {
       newsEnabled: settings.news_enabled,
     });
   } catch {
-    return NextResponse.json({ news: [], newsEnabled: true });
+    return NextResponse.json({ news: [], newsEnabled: false });
   }
 }

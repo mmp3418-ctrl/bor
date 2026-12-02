@@ -12,7 +12,8 @@ import {
 } from "./market";
 import { toNotePreview } from "./notes";
 import { getCuratedMeta, resolveSector } from "./sectors";
-import { parsePlatformSettings, SETTINGS_FALLBACK } from "./settings";
+import { parsePlatformSettings } from "./settings";
+import { safeMaybeRow, safeRows } from "./safe-query";
 import { supabase } from "./supabase";
 import type {
   MarketNewsItem,
@@ -39,15 +40,15 @@ function resolveStockName(row: StockRow | undefined, symbol: string, profileName
 }
 
 export async function getPlatformSettings(): Promise<PlatformSettings> {
-  try {
-    const { data, error } = await supabase
+  const data = await safeMaybeRow(
+    supabase
       .from("platform_settings")
       .select("id, platform_name, usd_to_lyd, news_enabled")
       .eq("id", 1)
-      .maybeSingle();
-    if (error || !data) return { ...SETTINGS_FALLBACK };
-    return parsePlatformSettings(data as Record<string, unknown>);
-  } catch {
+      .maybeSingle(),
+  );
+
+  if (!data) {
     return {
       id: 1,
       platform_name: DEFAULT_PLATFORM_NAME,
@@ -55,48 +56,53 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
       news_enabled: DEFAULT_NEWS_ENABLED,
     };
   }
+
+  return parsePlatformSettings(data as Record<string, unknown>);
 }
 
-/** Only active admin stocks, ordered by `sort_order` asc. No hardcoded fallbacks. */
+/** Only active admin stocks, ordered by `sort_order` asc. Empty table → []. */
 export async function getActiveStocks(): Promise<StockRow[]> {
-  try {
-    const { data, error } = await supabase
+  const data = await safeRows(
+    supabase
       .from("stocks")
       .select("id, symbol, name, sector, is_active, sort_order")
       .eq("is_active", true)
-      .order("sort_order", { ascending: true });
+      .order("sort_order", { ascending: true }),
+  );
 
-    if (error || !data || data.length === 0) return [];
+  if (data.length === 0) return [];
 
-    return (data as StockRow[])
-      .filter((row) => row.is_active === true && !!row.symbol)
-      .map((row) => ({
-        ...row,
-        symbol: String(row.symbol).toUpperCase().trim(),
-        sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,
-      }))
-      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
-  } catch {
-    return [];
-  }
+  return (data as StockRow[])
+    .filter((row) => row.is_active === true && !!row.symbol)
+    .map((row) => ({
+      ...row,
+      symbol: String(row.symbol).toUpperCase().trim(),
+      sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,
+    }))
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 }
 
+/** Empty `stock_notes` (0 rows) is normal — returns []. */
 export async function getStockNotes(symbol?: string): Promise<StockNote[]> {
-  try {
-    const { data, error } = await supabase
-      .from("stock_notes")
-      .select("id, symbol, title, content, sentiment, target_price, created_at")
-      .order("created_at", { ascending: false });
-    if (error || !data) return [];
-    const notes = data as StockNote[];
-    if (!symbol) return notes;
-    const upper = symbol.toUpperCase();
-    return notes.filter((note) => String(note.symbol || "").toUpperCase() === upper);
-  } catch {
-    return [];
+  let query = supabase
+    .from("stock_notes")
+    .select("id, symbol, title, content, sentiment, target_price, created_at")
+    .order("created_at", { ascending: false });
+
+  if (symbol) {
+    query = query.ilike("symbol", symbol);
   }
+
+  const data = await safeRows(query);
+  if (!symbol) return data as StockNote[];
+
+  const upper = symbol.toUpperCase();
+  return (data as StockNote[]).filter(
+    (note) => String(note.symbol || "").toUpperCase() === upper,
+  );
 }
 
+/** Empty notes table → empty maps, never an error state. */
 export async function getNotesBySymbolMap(
   symbols: string[],
 ): Promise<Record<string, StockNote[]>> {
@@ -104,42 +110,42 @@ export async function getNotesBySymbolMap(
   symbols.forEach((s) => {
     map[s.toUpperCase()] = [];
   });
-  try {
-    const { data, error } = await supabase
+
+  if (symbols.length === 0) return map;
+
+  const data = await safeRows(
+    supabase
       .from("stock_notes")
       .select("id, symbol, title, content, sentiment, target_price, created_at")
-      .order("created_at", { ascending: false });
-    if (error || !data) return map;
-    for (const note of data as StockNote[]) {
-      const key = String(note.symbol || "")
-        .toUpperCase()
-        .trim();
-      if (!key || !(key in map)) continue;
-      map[key].push(note);
-    }
-    return map;
-  } catch {
-    return map;
+      .order("created_at", { ascending: false }),
+  );
+
+  for (const note of data as StockNote[]) {
+    const key = String(note.symbol || "")
+      .toUpperCase()
+      .trim();
+    if (!key || !(key in map)) continue;
+    map[key].push(note);
   }
+  return map;
 }
 
+/**
+ * Empty `news_items_state` means nothing is hidden.
+ * 0 rows is success — show all fetched news when news is enabled.
+ */
 export async function getHiddenNewsIds(): Promise<Set<string>> {
   const hidden = new Set<string>();
-  try {
-    const { data, error } = await supabase
-      .from("news_items_state")
-      .select("news_id, headline, is_hidden")
-      .eq("is_hidden", true);
-    if (error || !data) return hidden;
-    for (const raw of data as NewsItemState[]) {
-      if (raw.is_hidden !== true) continue;
-      if (raw.news_id != null) hidden.add(String(raw.news_id));
-      if (raw.headline) hidden.add(raw.headline.trim().toLowerCase());
-    }
-    return hidden;
-  } catch {
-    return hidden;
+  const data = await safeRows(
+    supabase.from("news_items_state").select("news_id, headline, is_hidden").eq("is_hidden", true),
+  );
+
+  for (const raw of data as NewsItemState[]) {
+    if (raw.is_hidden !== true) continue;
+    if (raw.news_id != null) hidden.add(String(raw.news_id));
+    if (raw.headline) hidden.add(raw.headline.trim().toLowerCase());
   }
+  return hidden;
 }
 
 function toStockData(
@@ -217,6 +223,7 @@ export async function getFilteredNews(): Promise<MarketNewsItem[]> {
   if (!settings.news_enabled) return [];
 
   const [news, hidden] = await Promise.all([fetchMarketNews(), getHiddenNewsIds()]);
+  // 0 hidden rows → show all market news
   if (hidden.size === 0) return news;
 
   return news.filter((item) => {

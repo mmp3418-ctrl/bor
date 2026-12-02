@@ -62,12 +62,14 @@ export function AppProviders({
 
   const refreshSettings = useCallback(async () => {
     try {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("platform_settings")
         .select("id, platform_name, usd_to_lyd, news_enabled")
         .eq("id", 1)
         .maybeSingle();
-      if (data) setSettings(parsePlatformSettings(data as Record<string, unknown>));
+      // Missing/empty settings row → keep current/fallback silently (not a connection error)
+      if (error || !data) return;
+      setSettings(parsePlatformSettings(data as Record<string, unknown>));
     } catch {
       // keep current settings silently
     }
