@@ -133,8 +133,8 @@ export function StocksPage({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="max-w-2xl">
+    <div className="mx-auto max-w-7xl overflow-x-clip px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="min-w-0 max-w-2xl">
         <h1 className="text-3xl font-extrabold text-ink">{tr("stocksTitle")}</h1>
         <p className="mt-2 text-sm text-muted-ink">{tr("stocksSubtitle")}</p>
       </div>
@@ -143,8 +143,8 @@ export function StocksPage({
         <DataErrorBanner message={loadError} onRetry={() => void refresh()} />
       </div>
 
-      <div className="glass-panel sticky top-[4.25rem] z-30 mt-8 space-y-4 rounded-2xl p-4 sm:p-5">
-        <div className="relative">
+      <div className="glass-panel sticky top-[6.75rem] z-30 mt-8 space-y-4 overflow-hidden rounded-2xl p-4 md:top-[3.75rem] sm:p-5">
+        <div className="relative min-w-0">
           <Search
             className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-soft-ink"
             {...iconProps}
@@ -153,7 +153,7 @@ export function StocksPage({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("searchPlaceholder")}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-3 pe-10 ps-11 text-sm text-ink outline-none transition placeholder:text-soft-ink focus:border-[var(--primary)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_22%,transparent)]"
+            className="w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-3 pe-10 ps-11 text-sm text-ink outline-none transition placeholder:text-soft-ink focus:border-[var(--primary)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_22%,transparent)]"
           />
           {query ? (
             <button
@@ -167,13 +167,13 @@ export function StocksPage({
           ) : null}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {filters.map((item) => (
             <button
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`max-w-full shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 filter === item.key
                   ? "bg-[var(--primary)] text-white"
                   : "bg-[var(--surface-muted)] text-muted-ink hover:text-ink"
@@ -185,12 +185,12 @@ export function StocksPage({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block text-xs font-semibold text-muted-ink">
-            {tr("sector")}
+          <label className="block min-w-0 text-xs font-semibold text-muted-ink">
+            <span className="block truncate">{tr("sector")}</span>
             <select
               value={sector}
               onChange={(e) => setSector(e.target.value as StockSector | "all")}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm font-medium text-ink outline-none focus:border-[var(--primary)]"
+              className="mt-1.5 w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm font-medium text-ink outline-none focus:border-[var(--primary)]"
             >
               {SECTOR_KEYS.map((key) => (
                 <option key={key} value={key}>
@@ -200,12 +200,12 @@ export function StocksPage({
             </select>
           </label>
 
-          <label className="block text-xs font-semibold text-muted-ink">
-            {tr("sortLabel")}
+          <label className="block min-w-0 text-xs font-semibold text-muted-ink">
+            <span className="block truncate">{tr("sortLabel")}</span>
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value as StockSort)}
-              className="mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm font-medium text-ink outline-none focus:border-[var(--primary)]"
+              className="mt-1.5 w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm font-medium text-ink outline-none focus:border-[var(--primary)]"
             >
               <option value="default">{tr("sortDefault")}</option>
               <option value="price_desc">{tr("sortPriceDesc")}</option>
@@ -215,14 +215,8 @@ export function StocksPage({
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
-          <p className="text-sm font-mono-nums text-muted-ink">
-            {tr("resultsShowing")}{" "}
-            <span className="font-bold text-[var(--primary)]">{filtered.length}</span>{" "}
-            {tr("resultsOf")} <span className="font-bold text-ink">{stocks.length}</span>{" "}
-            {tr("resultsStocks")}
-          </p>
-          {filtersActive ? (
+        {filtersActive ? (
+          <div className="flex justify-end border-t border-[var(--border)] pt-3">
             <button
               type="button"
               onClick={resetFilters}
@@ -231,26 +225,37 @@ export function StocksPage({
               <RotateCcw className="h-3.5 w-3.5" {...iconProps} />
               {tr("resetFilters")}
             </button>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="mt-3 mb-4 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5">
+        <p className="min-w-0 text-sm font-mono-nums text-muted-ink">
+          {tr("resultsShowing")}{" "}
+          <span className="font-bold text-[var(--primary)]">{filtered.length}</span>{" "}
+          {tr("resultsOf")} <span className="font-bold text-ink">{stocks.length}</span>{" "}
+          {tr("resultsStocks")}
+        </p>
       </div>
 
       {loadError && stocks.length === 0 ? null : refreshing && stocks.length === 0 ? (
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
             <StockCardSkeleton key={i} />
           ))}
         </div>
       ) : stocks.length === 0 ? (
-        <div className="mt-12 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-6 py-12 text-center">
+        <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-6 py-12 text-center">
           <p className="text-sm text-muted-ink">{tr("emptyActiveStocks")}</p>
         </div>
       ) : filtered.length === 0 ? (
-        <p className="mt-12 text-center text-sm text-muted-ink">{tr("noStocks")}</p>
+        <p className="py-8 text-center text-sm text-muted-ink">{tr("noStocks")}</p>
       ) : (
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((stock) => (
-            <StockCard key={stock.symbol} stock={stock} />
+            <div key={stock.symbol} className="min-w-0">
+              <StockCard stock={stock} />
+            </div>
           ))}
         </div>
       )}

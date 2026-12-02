@@ -109,7 +109,7 @@ export function StockDetailPage({
 
   if (!stock) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+      <div className="mx-auto max-w-3xl overflow-x-clip px-4 py-16 sm:px-6">
         <DataErrorBanner message={loadError ? tr("dataErrorGeneric") : null} onRetry={() => void refresh()} />
         {!loadError ? (
           <p className="mt-6 text-center text-muted-ink">{tr("stockNotFound")}</p>
@@ -129,10 +129,11 @@ export function StockDetailPage({
 
   const quote = stock.quote;
   const lyd = toLyd(quote?.current, settings.usd_to_lyd);
-  const displayName = locale === "ar" && stock.nameAr ? stock.nameAr : stock.name;
+  const hasArabicName = Boolean(locale === "ar" && stock.nameAr);
+  const displayName = hasArabicName ? stock.nameAr! : stock.name;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl overflow-x-clip px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
       <Link
         href="/stocks"
         className="inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--primary)]"
@@ -145,40 +146,54 @@ export function StockDetailPage({
         <DataErrorBanner message={loadError ? tr("dataErrorGeneric") : null} onRetry={() => void refresh()} />
       </div>
 
-      <div className="glass-panel mt-6 rounded-3xl p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-5">
+      <div className="glass-panel mt-6 overflow-hidden rounded-3xl p-5 sm:p-8">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex rounded-md bg-[var(--primary)] px-2.5 py-1 text-xs font-bold tracking-wide text-white">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span
+                dir="ltr"
+                className="ltr-clip max-w-[8rem] rounded-md bg-[var(--primary)] px-2.5 py-1 text-xs font-bold tracking-wide text-white"
+              >
                 {stock.symbol}
               </span>
-              <span className="inline-flex rounded-md bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)]">
+              <span className="inline-flex max-w-full truncate rounded-md bg-[var(--primary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--primary)]">
                 {sectorLabel(stock.sector, locale)}
               </span>
               {notes.length > 0 ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--secondary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--secondary)]">
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--secondary-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--secondary)]">
                   <StickyNote className="h-3 w-3" {...iconProps} />
                   {tr("notesPreview")} · {notes.length}
                 </span>
               ) : null}
             </div>
-            <h1 className="mt-3 text-3xl font-extrabold text-ink">{displayName}</h1>
-            {locale === "ar" && stock.nameAr ? (
-              <p className="mt-1 text-sm text-muted-ink">{stock.name}</p>
+            <h1
+              dir={hasArabicName ? "rtl" : "ltr"}
+              className={`mt-3 break-words text-2xl font-extrabold text-ink sm:text-3xl ${
+                hasArabicName ? "text-start" : "text-start"
+              }`}
+            >
+              {displayName}
+            </h1>
+            {hasArabicName ? (
+              <p dir="ltr" className="ltr-clip mt-1 text-sm text-muted-ink">
+                {stock.name}
+              </p>
             ) : null}
             <div className="mt-4">
               <ChangeBadge change={quote?.change} percent={quote?.percentChange} locale={locale} />
             </div>
           </div>
 
-          <div className="min-w-[12rem] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:text-end">
-            <p className="text-[11px] font-medium text-muted-ink">{tr("priceUsd")}</p>
-            <p className="mt-1 text-3xl font-extrabold font-mono-nums text-ink">
-              ${formatPrice(quote?.current, locale)}
-            </p>
-            <div className="mt-3 border-t border-[var(--border)] pt-3">
+          <div className="w-full min-w-0 shrink-0 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:max-w-xs lg:w-72">
+            <div className="min-w-0 space-y-1 py-2">
+              <p className="text-[11px] font-medium text-muted-ink">{tr("priceUsd")}</p>
+              <p dir="ltr" className="ltr-clip text-3xl font-extrabold font-mono-nums text-ink">
+                ${formatPrice(quote?.current, locale)}
+              </p>
+            </div>
+            <div className="mt-2 min-w-0 space-y-1 border-t border-[var(--border)] py-2">
               <p className="text-[11px] font-medium text-muted-ink">{tr("priceLyd")}</p>
-              <p className="mt-1 text-lg font-semibold font-mono-nums text-[var(--primary)]">
+              <p dir="ltr" className="ltr-clip text-lg font-semibold font-mono-nums text-[var(--primary)]">
                 {formatPrice(lyd, locale)} {tr("exchangeSuffix")}
               </p>
             </div>
@@ -187,19 +202,27 @@ export function StockDetailPage({
       </div>
 
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <MetricCard label={tr("open")} value={`$${formatPrice(quote?.open, locale)}`} />
-        <MetricCard label={tr("dayHigh")} value={`$${formatPrice(quote?.high, locale)}`} />
-        <MetricCard label={tr("dayLow")} value={`$${formatPrice(quote?.low, locale)}`} />
-        <MetricCard
-          label={tr("previousClose")}
-          value={`$${formatPrice(quote?.previousClose, locale)}`}
-        />
+        <div className="min-w-0">
+          <MetricCard label={tr("open")} value={`$${formatPrice(quote?.open, locale)}`} />
+        </div>
+        <div className="min-w-0">
+          <MetricCard label={tr("dayHigh")} value={`$${formatPrice(quote?.high, locale)}`} />
+        </div>
+        <div className="min-w-0">
+          <MetricCard label={tr("dayLow")} value={`$${formatPrice(quote?.low, locale)}`} />
+        </div>
+        <div className="min-w-0">
+          <MetricCard
+            label={tr("previousClose")}
+            value={`$${formatPrice(quote?.previousClose, locale)}`}
+          />
+        </div>
       </div>
 
-      <section className="mt-10">
-        <h2 className="inline-flex items-center gap-2 text-xl font-bold text-ink">
-          <StickyNote className="h-5 w-5 text-[var(--secondary)]" {...iconProps} />
-          {tr("notesTitle")}
+      <section className="mt-10 min-w-0">
+        <h2 className="inline-flex max-w-full items-center gap-2 text-xl font-bold text-ink">
+          <StickyNote className="h-5 w-5 shrink-0 text-[var(--secondary)]" {...iconProps} />
+          <span className="min-w-0 truncate">{tr("notesTitle")}</span>
         </h2>
         {notes.length === 0 ? (
           <p className="mt-4 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-5 py-8 text-sm text-muted-ink">
@@ -212,22 +235,27 @@ export function StockDetailPage({
               const targetLyd =
                 note.target_price != null ? toLyd(note.target_price, settings.usd_to_lyd) : null;
               return (
-                <article key={String(note.id)} className="surface-card rounded-2xl p-5">
-                  <div className="flex flex-wrap items-center gap-2">
+                <article key={String(note.id)} className="surface-card min-w-0 overflow-hidden rounded-2xl p-5">
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="rounded-md bg-[var(--secondary-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--secondary)]">
                       {sentimentLabel(note.sentiment, tr)}
                     </span>
                     {note.target_price != null ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold font-mono-nums text-[var(--primary)]">
-                        <Target className="h-3 w-3" {...iconProps} />
-                        {tr("targetPrice")}: ${formatPrice(note.target_price, locale)}
-                        {targetLyd != null
-                          ? ` · ${formatPrice(targetLyd, locale)} ${tr("exchangeSuffix")}`
-                          : ""}
+                      <span
+                        dir="ltr"
+                        className="inline-flex max-w-full items-center gap-1 rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold font-mono-nums text-[var(--primary)]"
+                      >
+                        <Target className="h-3 w-3 shrink-0" {...iconProps} />
+                        <span className="truncate">
+                          {tr("targetPrice")}: ${formatPrice(note.target_price, locale)}
+                          {targetLyd != null
+                            ? ` · ${formatPrice(targetLyd, locale)} ${tr("exchangeSuffix")}`
+                            : ""}
+                        </span>
                       </span>
                     ) : null}
                     {note.created_at && (
-                      <span className="text-xs font-mono-nums text-soft-ink">
+                      <span dir="ltr" className="text-xs font-mono-nums text-soft-ink">
                         {new Date(note.created_at).toLocaleString(
                           locale === "ar" ? "ar-LY" : "en-US",
                         )}
@@ -235,10 +263,10 @@ export function StockDetailPage({
                     )}
                   </div>
                   {note.title && (
-                    <h3 className="mt-3 text-base font-bold text-ink">{note.title}</h3>
+                    <h3 className="mt-3 break-words text-base font-bold text-ink">{note.title}</h3>
                   )}
                   {body && (
-                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-ink">
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-ink">
                       {body}
                     </p>
                   )}

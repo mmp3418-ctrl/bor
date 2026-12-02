@@ -5,7 +5,8 @@
   --foreground: #0f172a;
   --surface: #ffffff;
   --surface-muted: #f1f5f9;
-  --surface-glass: rgba(255, 255, 255, 0.78);
+  --surface-glass: rgba(255, 255, 255, 0.95);
+  --surface-header: rgba(255, 255, 255, 0.95);
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #64748b;
@@ -29,7 +30,8 @@
   --foreground: #f1f5f9;
   --surface: #111923;
   --surface-muted: #0f1720;
-  --surface-glass: rgba(17, 25, 35, 0.78);
+  --surface-glass: rgba(11, 17, 23, 0.95);
+  --surface-header: rgba(11, 17, 23, 0.95);
   --text-primary: #f1f5f9;
   --text-secondary: #94a3b8;
   --text-muted: #7c8ea3;
@@ -99,6 +101,23 @@ html[dir="ltr"] body {
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--border);
   box-shadow: var(--shadow-soft);
+}
+
+.site-header {
+  background: var(--surface-header);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  isolation: isolate;
+}
+
+.ltr-clip {
+  direction: ltr;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
 }
 
 .surface-card {

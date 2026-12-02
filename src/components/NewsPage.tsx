@@ -60,11 +60,11 @@ export function NewsPage({
   });
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="max-w-2xl">
-        <h1 className="inline-flex items-center gap-2 text-3xl font-extrabold text-ink">
-          <Newspaper className="h-7 w-7 text-[var(--primary)]" {...iconProps} />
-          {tr("newsTitle")}
+    <div className="mx-auto max-w-7xl overflow-x-clip px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <div className="min-w-0 max-w-2xl">
+        <h1 className="inline-flex max-w-full items-center gap-2 text-3xl font-extrabold text-ink">
+          <Newspaper className="h-7 w-7 shrink-0 text-[var(--primary)]" {...iconProps} />
+          <span className="min-w-0 break-words">{tr("newsTitle")}</span>
         </h1>
         <p className="mt-2 text-sm text-muted-ink">{tr("newsSubtitle")}</p>
       </div>
@@ -76,7 +76,9 @@ export function NewsPage({
       ) : loading && news.length === 0 ? (
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <NewsCardSkeleton key={i} />
+            <div key={i} className="min-w-0">
+              <NewsCardSkeleton />
+            </div>
           ))}
         </div>
       ) : news.length === 0 ? (
@@ -84,7 +86,9 @@ export function NewsPage({
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {news.map((item) => (
-            <NewsCard key={item.id} item={item} />
+            <div key={item.id} className="min-w-0">
+              <NewsCard item={item} />
+            </div>
           ))}
         </div>
       )}

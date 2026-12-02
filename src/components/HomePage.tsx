@@ -91,16 +91,16 @@ export function HomePage({
   ];
 
   return (
-    <div>
+    <div className="overflow-x-clip">
       <section className="relative overflow-hidden border-b border-[var(--border)]">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_color-mix(in_srgb,var(--primary)_12%,transparent),_transparent_58%),radial-gradient(ellipse_at_bottom_right,_color-mix(in_srgb,var(--secondary)_8%,transparent),_transparent_48%)]" />
-        <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
-          <div className="max-w-3xl">
-            <p className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
-              <Sparkles className="h-3.5 w-3.5" {...iconProps} />
-              {settings.platform_name}
+        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+          <div className="min-w-0 max-w-3xl">
+            <p className="mb-3 inline-flex max-w-full items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
+              <Sparkles className="h-3.5 w-3.5 shrink-0" {...iconProps} />
+              <span className="min-w-0 truncate">{settings.platform_name}</span>
             </p>
-            <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-ink sm:text-4xl lg:text-5xl">
+            <h1 className="break-words text-3xl font-extrabold leading-tight tracking-tight text-ink sm:text-4xl lg:text-5xl">
               {tr("heroTitle")}
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-ink sm:text-lg">
@@ -133,7 +133,7 @@ export function HomePage({
           {features.map((feature) => {
             const Icon = feature.icon;
             return (
-              <div key={feature.title} className="surface-card rounded-2xl p-6">
+              <div key={feature.title} className="surface-card min-w-0 rounded-2xl p-6">
                 <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
                   <Icon className="h-5 w-5" {...iconProps} />
                 </div>
@@ -146,11 +146,11 @@ export function HomePage({
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        <div className="mb-6 flex items-end justify-between gap-3">
-          <h2 className="text-2xl font-bold text-ink">{tr("moversTitle")}</h2>
+        <div className="mb-6 flex min-w-0 items-end justify-between gap-3">
+          <h2 className="min-w-0 text-2xl font-bold text-ink">{tr("moversTitle")}</h2>
           <Link
             href="/stocks"
-            className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--primary)] hover:opacity-80"
+            className="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-[var(--primary)] hover:opacity-80"
           >
             {tr("viewAllStocks")}
             <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" {...iconProps} />
@@ -164,7 +164,9 @@ export function HomePage({
         {loadError && movers.length === 0 ? null : refreshing && movers.length === 0 ? (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {Array.from({ length: 4 }).map((_, i) => (
-              <StockCardSkeleton key={i} />
+              <div key={i} className="min-w-0">
+                <StockCardSkeleton />
+              </div>
             ))}
           </div>
         ) : movers.length === 0 ? (
@@ -174,7 +176,9 @@ export function HomePage({
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {movers.slice(0, 4).map((stock) => (
-              <StockCard key={stock.symbol} stock={stock} />
+              <div key={stock.symbol} className="min-w-0">
+                <StockCard stock={stock} />
+              </div>
             ))}
           </div>
         )}

@@ -66,10 +66,10 @@ export default async function RootLayout({
       className={`${ibmPlexArabic.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full`}
       suppressHydrationWarning
     >
-      <body className="flex min-h-full flex-col bg-background text-ink antialiased">
+      <body className="flex min-h-full flex-col overflow-x-clip bg-background text-ink antialiased">
         <AppProviders initialSettings={initialSettings}>
           <Header />
-          <main className="flex-1">{children}</main>
+          <main className="relative z-0 min-w-0 flex-1 overflow-x-clip">{children}</main>
           <Footer />
         </AppProviders>
       </body>

@@ -11,7 +11,7 @@ export function NewsCard({ item }: { item: MarketNewsItem }) {
   const { locale, tr } = useApp();
 
   return (
-    <article className="surface-card overflow-hidden rounded-2xl transition hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))]">
+    <article className="surface-card min-w-0 overflow-hidden rounded-2xl transition hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))]">
       <div className="aspect-[16/9] overflow-hidden bg-[var(--surface-muted)]">
         {item.image ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -31,21 +31,25 @@ export function NewsCard({ item }: { item: MarketNewsItem }) {
           </div>
         )}
       </div>
-      <div className="space-y-3 p-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-ink">
-          <span className="rounded-md bg-[var(--surface-muted)] px-2 py-0.5 font-semibold text-ink">
+      <div className="min-w-0 space-y-3 p-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-muted-ink">
+          <span className="max-w-full truncate rounded-md bg-[var(--surface-muted)] px-2 py-0.5 font-semibold text-ink">
             {item.source || "—"}
           </span>
           {item.category ? (
-            <span className="rounded-md bg-[var(--primary-soft)] px-2 py-0.5 font-semibold text-[var(--primary)]">
+            <span className="max-w-full truncate rounded-md bg-[var(--primary-soft)] px-2 py-0.5 font-semibold text-[var(--primary)]">
               {item.category}
             </span>
           ) : null}
-          <span className="font-mono-nums">{formatDateTime(item.datetime, locale)}</span>
+          <span dir="ltr" className="font-mono-nums shrink-0">
+            {formatDateTime(item.datetime, locale)}
+          </span>
         </div>
-        <h3 className="text-base font-bold leading-snug text-ink">{item.headline}</h3>
+        <h3 className="break-words text-base font-bold leading-snug text-ink">{item.headline}</h3>
         {item.summary && (
-          <p className="line-clamp-3 text-sm leading-relaxed text-muted-ink">{item.summary}</p>
+          <p className="line-clamp-3 break-words text-sm leading-relaxed text-muted-ink">
+            {item.summary}
+          </p>
         )}
         <a
           href={item.url}
