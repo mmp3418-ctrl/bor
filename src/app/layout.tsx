@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, IBM_Plex_Sans, IBM_Plex_Mono } from "next/font/google";
 import { AppProviders } from "@/context/AppProviders";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -14,10 +14,10 @@ const ibmPlexArabic = IBM_Plex_Sans_Arabic({
   display: "swap",
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const ibmPlexSans = IBM_Plex_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
-  variable: "--font-plus-jakarta",
+  variable: "--font-ibm-plex-sans",
   display: "swap",
 });
 
@@ -63,7 +63,7 @@ export default async function RootLayout({
     <html
       lang="ar"
       dir="rtl"
-      className={`${ibmPlexArabic.variable} ${plusJakarta.variable} ${ibmPlexMono.variable} h-full`}
+      className={`${ibmPlexArabic.variable} ${ibmPlexSans.variable} ${ibmPlexMono.variable} h-full`}
       suppressHydrationWarning
     >
       <body className="flex min-h-full flex-col bg-background text-ink antialiased">

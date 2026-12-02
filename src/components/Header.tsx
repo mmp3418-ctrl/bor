@@ -30,7 +30,7 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className="hidden items-center gap-0.5 md:flex">
           {links.map((link) => {
             const active =
               pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
@@ -38,7 +38,7 @@ export function Header() {
               <Link
                 key={link.href}
                 href={link.href}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+                className={`rounded-lg px-3.5 py-2 text-sm font-medium transition ${
                   active
                     ? "bg-[var(--primary-soft)] text-[var(--primary)]"
                     : "text-muted-ink hover:bg-[var(--surface-muted)] hover:text-ink"
@@ -51,7 +51,7 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--secondary)_28%,var(--border))] bg-[var(--secondary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--secondary)] tabular-nums sm:flex">
+          <div className="hidden items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--secondary)_24%,var(--border))] bg-[var(--secondary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--secondary)] sm:flex">
             <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" {...iconProps} />
             <span>{tr("exchangeLabel")}</span>
             <span className="font-mono-nums">{formatExchangeRate(settings.usd_to_lyd, locale)}</span>
@@ -61,7 +61,7 @@ export function Header() {
           <button
             type="button"
             onClick={toggleLocale}
-            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-bold text-ink transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-bold tracking-wide text-ink transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
             aria-label="Toggle language"
           >
             {locale === "ar" ? tr("langEn") : tr("langAr")}
@@ -72,6 +72,7 @@ export function Header() {
             onClick={toggleTheme}
             className="inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-ink transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
             aria-label="Toggle theme"
+            title={theme === "dark" ? tr("themeLight") : tr("themeDark")}
           >
             {theme === "dark" ? (
               <Sun className="h-4 w-4" {...iconProps} />
@@ -82,7 +83,7 @@ export function Header() {
         </div>
       </div>
 
-      <nav className="flex border-t border-[var(--border)] px-2 py-1 md:hidden">
+      <nav className="flex gap-1 border-t border-[var(--border)] px-2 py-1.5 md:hidden">
         {links.map((link) => {
           const active =
             pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
@@ -91,9 +92,7 @@ export function Header() {
               key={link.href}
               href={link.href}
               className={`flex-1 rounded-lg px-2 py-2 text-center text-xs font-semibold ${
-                active
-                  ? "bg-[var(--primary-soft)] text-[var(--primary)]"
-                  : "text-muted-ink"
+                active ? "bg-[var(--primary-soft)] text-[var(--primary)]" : "text-muted-ink"
               }`}
             >
               {link.label}

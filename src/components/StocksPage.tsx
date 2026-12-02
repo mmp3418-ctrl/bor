@@ -146,37 +146,37 @@ export function StocksPage({
       <div className="glass-panel sticky top-[4.25rem] z-30 mt-8 space-y-4 rounded-2xl p-4 sm:p-5">
         <div className="relative">
           <Search
-            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-soft-ink"
+            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-soft-ink"
             {...iconProps}
           />
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={tr("searchPlaceholder")}
-            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-3 pe-10 ps-10 text-sm text-ink outline-none transition focus:border-[var(--primary)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_25%,transparent)]"
+            className="w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] py-3 pe-10 ps-11 text-sm text-ink outline-none transition placeholder:text-soft-ink focus:border-[var(--primary)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_22%,transparent)]"
           />
           {query ? (
             <button
               type="button"
               onClick={() => setQuery("")}
               aria-label={tr("clearSearch")}
-              className="absolute end-2 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-ink transition hover:bg-[var(--surface-muted)] hover:text-ink"
+              className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-ink transition hover:bg-[var(--surface-muted)] hover:text-ink"
             >
               <X className="h-3.5 w-3.5" {...iconProps} />
             </button>
           ) : null}
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {filters.map((item) => (
             <button
               key={item.key}
               type="button"
               onClick={() => setFilter(item.key)}
-              className={`rounded-lg px-3 py-2 text-xs font-bold transition ${
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 filter === item.key
                   ? "bg-[var(--primary)] text-white"
-                  : "border border-[var(--border)] bg-[var(--surface)] text-muted-ink hover:border-[var(--primary)] hover:text-[var(--primary)]"
+                  : "bg-[var(--surface-muted)] text-muted-ink hover:text-ink"
               }`}
             >
               {item.label}
@@ -215,7 +215,7 @@ export function StocksPage({
           </label>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-3">
           <p className="text-sm font-mono-nums text-muted-ink">
             {tr("resultsShowing")}{" "}
             <span className="font-bold text-[var(--primary)]">{filtered.length}</span>{" "}
@@ -226,7 +226,7 @@ export function StocksPage({
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--secondary)_30%,var(--border))] bg-[var(--secondary-soft)] px-3 py-1.5 text-xs font-bold text-[var(--secondary)] transition hover:opacity-90"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--secondary-soft)] px-3 py-1.5 text-xs font-bold text-[var(--secondary)] transition hover:opacity-90"
             >
               <RotateCcw className="h-3.5 w-3.5" {...iconProps} />
               {tr("resetFilters")}

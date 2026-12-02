@@ -129,6 +129,7 @@ export function StockDetailPage({
 
   const quote = stock.quote;
   const lyd = toLyd(quote?.current, settings.usd_to_lyd);
+  const displayName = locale === "ar" && stock.nameAr ? stock.nameAr : stock.name;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -145,8 +146,8 @@ export function StockDetailPage({
       </div>
 
       <div className="glass-panel mt-6 rounded-3xl p-6 sm:p-8">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex rounded-md bg-[var(--primary)] px-2.5 py-1 text-xs font-bold tracking-wide text-white">
                 {stock.symbol}
@@ -161,93 +162,92 @@ export function StockDetailPage({
                 </span>
               ) : null}
             </div>
-            <h1 className="mt-3 text-3xl font-extrabold text-ink">
-              {locale === "ar" && stock.nameAr ? stock.nameAr : stock.name}
-            </h1>
+            <h1 className="mt-3 text-3xl font-extrabold text-ink">{displayName}</h1>
             {locale === "ar" && stock.nameAr ? (
               <p className="mt-1 text-sm text-muted-ink">{stock.name}</p>
             ) : null}
-          </div>
-          <div className="text-end">
-            <p className="text-3xl font-extrabold font-mono-nums text-ink">
-              ${formatPrice(quote?.current, locale)}
-            </p>
-            <p className="mt-1 text-sm font-semibold font-mono-nums text-[var(--primary)]">
-              {formatPrice(lyd, locale)} {tr("exchangeSuffix")}
-            </p>
-            <div className="mt-3">
+            <div className="mt-4">
               <ChangeBadge change={quote?.change} percent={quote?.percentChange} locale={locale} />
             </div>
           </div>
-        </div>
-      </div>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-5">
-        <div className="grid grid-cols-2 gap-4 lg:col-span-2 lg:grid-cols-1">
-          <MetricCard label={tr("open")} value={`$${formatPrice(quote?.open, locale)}`} />
-          <MetricCard label={tr("dayHigh")} value={`$${formatPrice(quote?.high, locale)}`} />
-          <MetricCard label={tr("dayLow")} value={`$${formatPrice(quote?.low, locale)}`} />
-          <MetricCard
-            label={tr("previousClose")}
-            value={`$${formatPrice(quote?.previousClose, locale)}`}
-          />
-        </div>
-
-        <section className="lg:col-span-3">
-          <h2 className="inline-flex items-center gap-2 text-xl font-bold text-ink">
-            <StickyNote className="h-5 w-5 text-[var(--secondary)]" {...iconProps} />
-            {tr("notesTitle")}
-          </h2>
-          {notes.length === 0 ? (
-            <p className="mt-4 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-5 py-8 text-sm text-muted-ink">
-              {tr("notesEmpty")}
+          <div className="min-w-[12rem] rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:text-end">
+            <p className="text-[11px] font-medium text-muted-ink">{tr("priceUsd")}</p>
+            <p className="mt-1 text-3xl font-extrabold font-mono-nums text-ink">
+              ${formatPrice(quote?.current, locale)}
             </p>
-          ) : (
-            <div className="mt-4 space-y-4">
-              {notes.map((note) => {
-                const body = noteBody(note);
-                const targetLyd =
-                  note.target_price != null
-                    ? toLyd(note.target_price, settings.usd_to_lyd)
-                    : null;
-                return (
-                  <article key={String(note.id)} className="surface-card rounded-2xl p-5">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md bg-[var(--secondary-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--secondary)]">
-                        {sentimentLabel(note.sentiment, tr)}
-                      </span>
-                      {note.target_price != null ? (
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold font-mono-nums text-[var(--primary)]">
-                          <Target className="h-3 w-3" {...iconProps} />
-                          {tr("targetPrice")}: ${formatPrice(note.target_price, locale)}
-                          {targetLyd != null
-                            ? ` · ${formatPrice(targetLyd, locale)} ${tr("exchangeSuffix")}`
-                            : ""}
-                        </span>
-                      ) : null}
-                      {note.created_at && (
-                        <span className="text-xs font-mono-nums text-soft-ink">
-                          {new Date(note.created_at).toLocaleString(
-                            locale === "ar" ? "ar-LY" : "en-US",
-                          )}
-                        </span>
-                      )}
-                    </div>
-                    {note.title && (
-                      <h3 className="mt-3 text-base font-bold text-ink">{note.title}</h3>
-                    )}
-                    {body && (
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-ink">
-                        {body}
-                      </p>
-                    )}
-                  </article>
-                );
-              })}
+            <div className="mt-3 border-t border-[var(--border)] pt-3">
+              <p className="text-[11px] font-medium text-muted-ink">{tr("priceLyd")}</p>
+              <p className="mt-1 text-lg font-semibold font-mono-nums text-[var(--primary)]">
+                {formatPrice(lyd, locale)} {tr("exchangeSuffix")}
+              </p>
             </div>
-          )}
-        </section>
+          </div>
+        </div>
       </div>
+
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <MetricCard label={tr("open")} value={`$${formatPrice(quote?.open, locale)}`} />
+        <MetricCard label={tr("dayHigh")} value={`$${formatPrice(quote?.high, locale)}`} />
+        <MetricCard label={tr("dayLow")} value={`$${formatPrice(quote?.low, locale)}`} />
+        <MetricCard
+          label={tr("previousClose")}
+          value={`$${formatPrice(quote?.previousClose, locale)}`}
+        />
+      </div>
+
+      <section className="mt-10">
+        <h2 className="inline-flex items-center gap-2 text-xl font-bold text-ink">
+          <StickyNote className="h-5 w-5 text-[var(--secondary)]" {...iconProps} />
+          {tr("notesTitle")}
+        </h2>
+        {notes.length === 0 ? (
+          <p className="mt-4 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-5 py-8 text-sm text-muted-ink">
+            {tr("notesEmpty")}
+          </p>
+        ) : (
+          <div className="mt-4 space-y-4">
+            {notes.map((note) => {
+              const body = noteBody(note);
+              const targetLyd =
+                note.target_price != null ? toLyd(note.target_price, settings.usd_to_lyd) : null;
+              return (
+                <article key={String(note.id)} className="surface-card rounded-2xl p-5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-md bg-[var(--secondary-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--secondary)]">
+                      {sentimentLabel(note.sentiment, tr)}
+                    </span>
+                    {note.target_price != null ? (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold font-mono-nums text-[var(--primary)]">
+                        <Target className="h-3 w-3" {...iconProps} />
+                        {tr("targetPrice")}: ${formatPrice(note.target_price, locale)}
+                        {targetLyd != null
+                          ? ` · ${formatPrice(targetLyd, locale)} ${tr("exchangeSuffix")}`
+                          : ""}
+                      </span>
+                    ) : null}
+                    {note.created_at && (
+                      <span className="text-xs font-mono-nums text-soft-ink">
+                        {new Date(note.created_at).toLocaleString(
+                          locale === "ar" ? "ar-LY" : "en-US",
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  {note.title && (
+                    <h3 className="mt-3 text-base font-bold text-ink">{note.title}</h3>
+                  )}
+                  {body && (
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted-ink">
+                      {body}
+                    </p>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
