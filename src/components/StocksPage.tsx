@@ -33,9 +33,10 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
 
   useRealtimeRefresh({
     channelName: "stocks_realtime",
-    tables: ["stocks", "stock_notes", "platform_settings"],
+    tables: ["stocks", "stock_notes", "platform_settings", "news_items_state"],
     onRefresh: refresh,
-    intervalMs: 40000,
+    intervalMs: 20000,
+    refreshOnFocus: true,
   });
 
   const filters: { key: StockFilter; label: string }[] = [
@@ -78,7 +79,9 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
     } else if (sort === "losers") {
       list.sort((a, b) => (a.quote?.percentChange ?? 0) - (b.quote?.percentChange ?? 0));
     } else {
-      list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.symbol.localeCompare(b.symbol));
+      list.sort(
+        (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.symbol.localeCompare(b.symbol),
+      );
     }
 
     return list;

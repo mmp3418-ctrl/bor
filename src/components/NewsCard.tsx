@@ -32,6 +32,11 @@ export function NewsCard({ item }: { item: MarketNewsItem }) {
           <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
             {item.source || "—"}
           </span>
+          {item.category ? (
+            <span className="rounded-md bg-teal-50 px-2 py-0.5 font-semibold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+              {item.category}
+            </span>
+          ) : null}
           <span className="tabular-nums">{formatDateTime(item.datetime, locale)}</span>
         </div>
         <h3 className="text-base font-bold leading-snug text-slate-900 dark:text-white">

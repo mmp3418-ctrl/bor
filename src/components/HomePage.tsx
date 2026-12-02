@@ -37,9 +37,10 @@ export function HomePage({ featured }: { featured: StockData[] }) {
 
   useRealtimeRefresh({
     channelName: "home_stocks_realtime",
-    tables: ["stocks", "stock_notes", "platform_settings"],
+    tables: ["stocks", "stock_notes", "platform_settings", "news_items_state"],
     onRefresh: refresh,
-    intervalMs: 45000,
+    intervalMs: 20000,
+    refreshOnFocus: true,
   });
 
   const features = [

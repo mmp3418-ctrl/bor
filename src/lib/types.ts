@@ -27,6 +27,7 @@ export interface StockRow {
   sector: string | null;
   is_active: boolean;
   sort_order: number | null;
+  created_at?: string | null;
 }
 
 /** Exact `stock_notes` table shape */
@@ -90,6 +91,7 @@ export interface MarketNewsItem {
   id: string;
   headline: string;
   summary: string;
+  category: string;
   source: string;
   url: string;
   image: string;

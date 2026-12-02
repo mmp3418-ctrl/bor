@@ -81,9 +81,10 @@ export function AppProviders({
 
   useRealtimeRefresh({
     channelName: "platform_settings_realtime",
-    tables: ["platform_settings"],
+    tables: ["platform_settings", "stocks", "stock_notes", "news_items_state"],
     onRefresh: refreshSettings,
-    intervalMs: 30000,
+    intervalMs: 20000,
+    refreshOnFocus: true,
   });
 
   const setLocale = useCallback((next: Locale) => setLocaleState(next), []);

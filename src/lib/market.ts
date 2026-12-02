@@ -1,4 +1,5 @@
 import { ENV, MARKET_API_BASE, MARKET_BATCH_SIZE } from "./constants";
+import { normalizeSymbol } from "./symbol";
 import type { MarketNewsItem, StockProfile, StockQuote } from "./types";
 
 type RawQuote = {
@@ -24,6 +25,7 @@ type RawNews = {
   id?: number | string;
   headline?: string;
   summary?: string;
+  category?: string;
   source?: string;
   url?: string;
   image?: string;
@@ -35,7 +37,7 @@ async function marketFetch<T>(path: string, fallback: T): Promise<T> {
     const separator = path.includes("?") ? "&" : "?";
     const url = `${MARKET_API_BASE}${path}${separator}token=${ENV.FINNHUB_API_KEY}`;
     const res = await fetch(url, {
-      next: { revalidate: 120 },
+      next: { revalidate: 60 },
       headers: { Accept: "application/json" },
     });
     if (!res.ok) return fallback;
@@ -61,8 +63,9 @@ async function mapInBatches<T, R>(
 }
 
 export async function fetchQuote(symbol: string): Promise<StockQuote | null> {
-  const data = await marketFetch<RawQuote>(`/quote?symbol=${encodeURIComponent(symbol)}`, {});
-  if (typeof data.c !== "number" || data.c === 0) return null;
+  const ticker = normalizeSymbol(symbol);
+  const data = await marketFetch<RawQuote>(`/quote?symbol=${encodeURIComponent(ticker)}`, {});
+  if (typeof data.c !== "number" || Number.isNaN(data.c)) return null;
   return {
     current: data.c ?? 0,
     change: data.d ?? 0,
@@ -75,14 +78,15 @@ export async function fetchQuote(symbol: string): Promise<StockQuote | null> {
 }
 
 export async function fetchProfile(symbol: string): Promise<StockProfile | null> {
+  const ticker = normalizeSymbol(symbol);
   const data = await marketFetch<RawProfile>(
-    `/stock/profile2?symbol=${encodeURIComponent(symbol)}`,
+    `/stock/profile2?symbol=${encodeURIComponent(ticker)}`,
     {},
   );
   if (!data.name && !data.ticker) return null;
   return {
-    name: data.name || symbol,
-    ticker: data.ticker || symbol,
+    name: data.name || ticker,
+    ticker: normalizeSymbol(data.ticker || ticker),
     logo: data.logo,
     exchange: data.exchange,
     industry: data.finnhubIndustry,
@@ -95,11 +99,12 @@ export async function fetchMarketNews(): Promise<MarketNewsItem[]> {
   if (!Array.isArray(data)) return [];
   return data
     .filter((item) => item.headline && item.url)
-    .slice(0, 40)
+    .slice(0, 50)
     .map((item, index) => ({
       id: String(item.id ?? `${item.url}-${index}`),
       headline: item.headline || "",
       summary: item.summary || "",
+      category: item.category || "",
       source: item.source || "",
       url: item.url || "",
       image: item.image || "",
@@ -111,8 +116,9 @@ export async function fetchQuotesBatch(
   symbols: string[],
 ): Promise<Record<string, StockQuote | null>> {
   const entries = await mapInBatches(symbols, MARKET_BATCH_SIZE, async (symbol) => {
-    const quote = await fetchQuote(symbol);
-    return [symbol, quote] as const;
+    const ticker = normalizeSymbol(symbol);
+    const quote = await fetchQuote(ticker);
+    return [ticker, quote] as const;
   });
   return Object.fromEntries(entries);
 }
@@ -121,8 +127,9 @@ export async function fetchProfilesBatch(
   symbols: string[],
 ): Promise<Record<string, StockProfile | null>> {
   const entries = await mapInBatches(symbols, MARKET_BATCH_SIZE, async (symbol) => {
-    const profile = await fetchProfile(symbol);
-    return [symbol, profile] as const;
+    const ticker = normalizeSymbol(symbol);
+    const profile = await fetchProfile(ticker);
+    return [ticker, profile] as const;
   });
   return Object.fromEntries(entries);
 }

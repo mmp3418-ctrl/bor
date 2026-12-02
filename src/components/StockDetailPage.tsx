@@ -60,9 +60,10 @@ export function StockDetailPage({
 
   useRealtimeRefresh({
     channelName: `stock_detail_${symbol}`,
-    tables: ["stock_notes", "stocks", "platform_settings"],
+    tables: ["stock_notes", "stocks", "platform_settings", "news_items_state"],
     onRefresh: refresh,
-    intervalMs: 40000,
+    intervalMs: 20000,
+    refreshOnFocus: true,
   });
 
   if (!stock) {

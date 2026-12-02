@@ -37,9 +37,10 @@ export function NewsPage({
 
   useRealtimeRefresh({
     channelName: "news_state_realtime",
-    tables: ["news_items_state", "platform_settings"],
+    tables: ["news_items_state", "platform_settings", "stocks", "stock_notes"],
     onRefresh: refresh,
-    intervalMs: 40000,
+    intervalMs: 20000,
+    refreshOnFocus: true,
   });
 
   return (

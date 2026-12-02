@@ -14,6 +14,7 @@ import { toNotePreview } from "./notes";
 import { getCuratedMeta, resolveSector } from "./sectors";
 import { parsePlatformSettings } from "./settings";
 import { safeMaybeRow, safeRows } from "./safe-query";
+import { normalizeSymbol } from "./symbol";
 import { supabase } from "./supabase";
 import type {
   MarketNewsItem,
@@ -39,6 +40,12 @@ function resolveStockName(row: StockRow | undefined, symbol: string, profileName
   return symbol;
 }
 
+function createdAtMs(value: string | null | undefined): number {
+  if (!value) return 0;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   const data = await safeMaybeRow(
     supabase
@@ -60,26 +67,36 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   return parsePlatformSettings(data as Record<string, unknown>);
 }
 
-/** Only active admin stocks, ordered by `sort_order` asc. Empty table → []. */
+/**
+ * Active Admin stocks only.
+ * Order: sort_order ASC, then created_at DESC.
+ * Empty when zero `is_active === true` rows.
+ */
 export async function getActiveStocks(): Promise<StockRow[]> {
   const data = await safeRows(
     supabase
       .from("stocks")
-      .select("id, symbol, name, sector, is_active, sort_order")
+      .select("id, symbol, name, sector, is_active, sort_order, created_at")
       .eq("is_active", true)
-      .order("sort_order", { ascending: true }),
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false }),
   );
 
   if (data.length === 0) return [];
 
   return (data as StockRow[])
-    .filter((row) => row.is_active === true && !!row.symbol)
+    .filter((row) => row.is_active === true && !!normalizeSymbol(row.symbol))
     .map((row) => ({
       ...row,
-      symbol: String(row.symbol).toUpperCase().trim(),
+      symbol: normalizeSymbol(row.symbol),
       sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,
+      created_at: row.created_at ?? null,
     }))
-    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+    .sort((a, b) => {
+      const byOrder = (a.sort_order ?? 0) - (b.sort_order ?? 0);
+      if (byOrder !== 0) return byOrder;
+      return createdAtMs(b.created_at) - createdAtMs(a.created_at);
+    });
 }
 
 /** Empty `stock_notes` (0 rows) is normal — returns []. */
@@ -90,16 +107,21 @@ export async function getStockNotes(symbol?: string): Promise<StockNote[]> {
     .order("created_at", { ascending: false });
 
   if (symbol) {
-    query = query.ilike("symbol", symbol);
+    query = query.ilike("symbol", normalizeSymbol(symbol));
   }
 
   const data = await safeRows(query);
-  if (!symbol) return data as StockNote[];
+  if (!symbol) {
+    return (data as StockNote[]).map((note) => ({
+      ...note,
+      symbol: normalizeSymbol(note.symbol),
+    }));
+  }
 
-  const upper = symbol.toUpperCase();
-  return (data as StockNote[]).filter(
-    (note) => String(note.symbol || "").toUpperCase() === upper,
-  );
+  const upper = normalizeSymbol(symbol);
+  return (data as StockNote[])
+    .map((note) => ({ ...note, symbol: normalizeSymbol(note.symbol) }))
+    .filter((note) => note.symbol === upper);
 }
 
 /** Empty notes table → empty maps, never an error state. */
@@ -108,7 +130,7 @@ export async function getNotesBySymbolMap(
 ): Promise<Record<string, StockNote[]>> {
   const map: Record<string, StockNote[]> = {};
   symbols.forEach((s) => {
-    map[s.toUpperCase()] = [];
+    map[normalizeSymbol(s)] = [];
   });
 
   if (symbols.length === 0) return map;
@@ -121,11 +143,9 @@ export async function getNotesBySymbolMap(
   );
 
   for (const note of data as StockNote[]) {
-    const key = String(note.symbol || "")
-      .toUpperCase()
-      .trim();
+    const key = normalizeSymbol(note.symbol);
     if (!key || !(key in map)) continue;
-    map[key].push(note);
+    map[key].push({ ...note, symbol: key });
   }
   return map;
 }
@@ -155,12 +175,13 @@ function toStockData(
   profile: StockData["profile"],
   notes: StockNote[],
 ): StockData {
-  const curated = getCuratedMeta(symbol);
-  const sector: StockSector = resolveSector(symbol, row?.sector, profile?.industry);
+  const normalized = normalizeSymbol(symbol);
+  const curated = getCuratedMeta(normalized);
+  const sector: StockSector = resolveSector(normalized, row?.sector, profile?.industry);
   const notePreviews: StockNotePreview[] = notes.slice(0, 2).map(toNotePreview);
   return {
-    symbol,
-    name: resolveStockName(row, symbol, profile?.name),
+    symbol: normalized,
+    name: resolveStockName(row, normalized, profile?.name),
     nameAr: curated?.nameAr,
     sector,
     sortOrder: row?.sort_order ?? 0,
@@ -175,7 +196,7 @@ export async function getEnrichedStocks(): Promise<StockData[]> {
   const rows = await getActiveStocks();
   if (rows.length === 0) return [];
 
-  const symbols = rows.map((r) => r.symbol.toUpperCase());
+  const symbols = rows.map((r) => normalizeSymbol(r.symbol));
   const [quotes, profiles, notesMap] = await Promise.all([
     fetchQuotesBatch(symbols),
     fetchProfilesBatch(symbols),
@@ -183,7 +204,7 @@ export async function getEnrichedStocks(): Promise<StockData[]> {
   ]);
 
   return rows.map((row) => {
-    const symbol = row.symbol.toUpperCase();
+    const symbol = normalizeSymbol(row.symbol);
     return toStockData(
       symbol,
       row,
@@ -198,9 +219,9 @@ export async function getEnrichedStock(symbol: string): Promise<{
   stock: StockData | null;
   notes: StockNote[];
 }> {
-  const upper = symbol.toUpperCase();
+  const upper = normalizeSymbol(symbol);
   const rows = await getActiveStocks();
-  const row = rows.find((r) => r.symbol.toUpperCase() === upper);
+  const row = rows.find((r) => normalizeSymbol(r.symbol) === upper);
 
   if (!row) {
     return { stock: null, notes: [] };
@@ -223,7 +244,6 @@ export async function getFilteredNews(): Promise<MarketNewsItem[]> {
   if (!settings.news_enabled) return [];
 
   const [news, hidden] = await Promise.all([fetchMarketNews(), getHiddenNewsIds()]);
-  // 0 hidden rows → show all market news
   if (hidden.size === 0) return news;
 
   return news.filter((item) => {
