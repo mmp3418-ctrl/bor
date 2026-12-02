@@ -3,33 +3,69 @@
 :root {
   --background: #f8fafc;
   --foreground: #0f172a;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --surface-glass: rgba(255, 255, 255, 0.78);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
   --primary: #0d9488;
   --primary-bright: #14b8a6;
+  --primary-soft: #ccfbf1;
   --secondary: #ea580c;
   --secondary-bright: #f97316;
-  --card: #ffffff;
-  --muted: #64748b;
-  --border: #e2e8f0;
+  --secondary-soft: #ffedd5;
+  --success: #047857;
+  --success-soft: #d1fae5;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.04);
 }
 
 .dark {
-  --background: #020617;
-  --foreground: #f8fafc;
+  --background: #0b1117;
+  --foreground: #f1f5f9;
+  --surface: #111923;
+  --surface-muted: #0f1720;
+  --surface-glass: rgba(17, 25, 35, 0.78);
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #7c8ea3;
+  --border: #1e293b;
+  --border-strong: #334155;
   --primary: #14b8a6;
   --primary-bright: #2dd4bf;
+  --primary-soft: rgba(20, 184, 166, 0.14);
   --secondary: #f97316;
   --secondary-bright: #fb923c;
-  --card: #0f172a;
-  --muted: #94a3b8;
-  --border: #1e293b;
+  --secondary-soft: rgba(249, 115, 22, 0.14);
+  --success: #34d399;
+  --success-soft: rgba(16, 185, 129, 0.16);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.16);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 28px rgba(0, 0, 0, 0.22);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-text-primary: var(--text-primary);
+  --color-text-secondary: var(--text-secondary);
+  --color-text-muted: var(--text-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
   --color-primary: var(--primary);
+  --color-primary-bright: var(--primary-bright);
   --color-secondary: var(--secondary);
-  --font-sans: var(--font-cairo), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --color-secondary-bright: var(--secondary-bright);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-ibm-plex-arabic), var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 * {
@@ -42,14 +78,43 @@ html {
 
 body {
   background: var(--background);
-  color: var(--foreground);
-  font-family: var(--font-cairo), var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  color: var(--text-primary);
+  font-family: var(--font-ibm-plex-arabic), var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
 }
 
-.tabular-nums {
+.tabular-nums,
+.font-mono-nums {
   font-variant-numeric: tabular-nums;
+  font-family: var(--font-ibm-plex-mono), var(--font-ibm-plex-arabic), var(--font-plus-jakarta), ui-monospace, monospace;
+}
+
+.glass-panel {
+  background: var(--surface-glass);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.surface-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-soft);
+}
+
+.text-ink {
+  color: var(--text-primary);
+}
+
+.text-muted-ink {
+  color: var(--text-secondary);
+}
+
+.text-soft-ink {
+  color: var(--text-muted);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--primary) 28%, transparent);
+  background: color-mix(in srgb, var(--primary) 22%, transparent);
+  color: var(--text-primary);
 }

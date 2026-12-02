@@ -1,10 +1,18 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Newspaper } from "lucide-react";
 import { useApp } from "@/context/AppProviders";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import type { MarketNewsItem } from "@/lib/types";
 import { NewsCard } from "./NewsCard";
+import { NewsCardSkeleton } from "./ui/Skeleton";
+
+const iconProps = { strokeWidth: 1.75, absoluteStrokeWidth: true as const };
+
+function newsSignature(items: MarketNewsItem[]): string {
+  return items.map((n) => `${n.id}:${n.datetime}:${n.headline}`).join("|");
+}
 
 export function NewsPage({
   initialNews,
@@ -16,6 +24,7 @@ export function NewsPage({
   const { tr, settings } = useApp();
   const [news, setNews] = useState(initialNews);
   const [remoteEnabled, setRemoteEnabled] = useState(newsEnabled);
+  const [loading, setLoading] = useState(false);
   const enabled = settings.news_enabled && remoteEnabled;
 
   useEffect(() => {
@@ -24,14 +33,21 @@ export function NewsPage({
   }, [initialNews, newsEnabled]);
 
   const refresh = useCallback(async () => {
+    setLoading(true);
     try {
       const res = await fetch("/api/news", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as { news?: MarketNewsItem[]; newsEnabled?: boolean };
-      if (Array.isArray(data.news)) setNews(data.news);
+      if (Array.isArray(data.news)) {
+        setNews((prev) =>
+          newsSignature(prev) === newsSignature(data.news!) ? prev : data.news!,
+        );
+      }
       if (typeof data.newsEnabled === "boolean") setRemoteEnabled(data.newsEnabled);
     } catch {
       // silent
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -46,16 +62,25 @@ export function NewsPage({
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="max-w-2xl">
-        <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">{tr("newsTitle")}</h1>
-        <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{tr("newsSubtitle")}</p>
+        <h1 className="inline-flex items-center gap-2 text-3xl font-extrabold text-ink">
+          <Newspaper className="h-7 w-7 text-[var(--primary)]" {...iconProps} />
+          {tr("newsTitle")}
+        </h1>
+        <p className="mt-2 text-sm text-muted-ink">{tr("newsSubtitle")}</p>
       </div>
 
       {!enabled ? (
-        <div className="mt-12 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-900/50">
-          <p className="text-sm text-slate-500 dark:text-slate-400">{tr("newsDisabled")}</p>
+        <div className="mt-12 rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-6 py-10 text-center">
+          <p className="text-sm text-muted-ink">{tr("newsDisabled")}</p>
+        </div>
+      ) : loading && news.length === 0 ? (
+        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <NewsCardSkeleton key={i} />
+          ))}
         </div>
       ) : news.length === 0 ? (
-        <p className="mt-12 text-center text-sm text-slate-500 dark:text-slate-400">{tr("newsEmpty")}</p>
+        <p className="mt-12 text-center text-sm text-muted-ink">{tr("newsEmpty")}</p>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {news.map((item) => (

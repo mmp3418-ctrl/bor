@@ -2,11 +2,21 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowRight,
+  BarChart3,
+  LineChart,
+  Newspaper,
+  Sparkles,
+} from "lucide-react";
 import { useApp } from "@/context/AppProviders";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import type { StockData } from "@/lib/types";
 import { DataErrorBanner } from "./DataErrorBanner";
 import { StockCard } from "./StockCard";
+import { StockCardSkeleton } from "./ui/Skeleton";
+
+const iconProps = { strokeWidth: 1.75, absoluteStrokeWidth: true as const };
 
 function pickFeatured(stocks: StockData[]): StockData[] {
   return [...stocks]
@@ -15,6 +25,15 @@ function pickFeatured(stocks: StockData[]): StockData[] {
         Math.abs(b.quote?.percentChange ?? 0) - Math.abs(a.quote?.percentChange ?? 0),
     )
     .slice(0, 4);
+}
+
+function stocksSignature(stocks: StockData[]): string {
+  return stocks
+    .map(
+      (s) =>
+        `${s.symbol}:${s.quote?.current ?? ""}:${s.quote?.percentChange ?? ""}:${s.notesCount}`,
+    )
+    .join("|");
 }
 
 export function HomePage({
@@ -27,6 +46,7 @@ export function HomePage({
   const { tr, settings } = useApp();
   const [movers, setMovers] = useState(featured);
   const [loadError, setLoadError] = useState<string | null>(initialError);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     setMovers(featured);
@@ -34,10 +54,14 @@ export function HomePage({
   }, [featured, initialError, tr]);
 
   const refresh = useCallback(async () => {
+    setRefreshing(true);
     try {
       const res = await fetch("/api/stocks", { cache: "no-store" });
       const data = (await res.json()) as { stocks?: StockData[]; error?: string | null };
-      if (Array.isArray(data.stocks)) setMovers(pickFeatured(data.stocks));
+      if (Array.isArray(data.stocks)) {
+        const next = pickFeatured(data.stocks);
+        setMovers((prev) => (stocksSignature(prev) === stocksSignature(next) ? prev : next));
+      }
       if (!res.ok || data.error) {
         setLoadError(tr("dataErrorGeneric"));
         if (data.error) console.error("[home refresh]", data.error);
@@ -47,6 +71,8 @@ export function HomePage({
     } catch (err) {
       console.error("[home refresh]", err);
       setLoadError(tr("dataErrorGeneric"));
+    } finally {
+      setRefreshing(false);
     }
   }, [tr]);
 
@@ -59,34 +85,39 @@ export function HomePage({
   });
 
   const features = [
-    { title: tr("feature1Title"), desc: tr("feature1Desc") },
-    { title: tr("feature2Title"), desc: tr("feature2Desc") },
-    { title: tr("feature3Title"), desc: tr("feature3Desc") },
+    { title: tr("feature1Title"), desc: tr("feature1Desc"), icon: LineChart },
+    { title: tr("feature2Title"), desc: tr("feature2Desc"), icon: BarChart3 },
+    { title: tr("feature3Title"), desc: tr("feature3Desc"), icon: Newspaper },
   ];
 
   return (
     <div>
-      <section className="relative overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_rgba(20,184,166,0.18),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(249,115,22,0.12),_transparent_45%)] dark:bg-[radial-gradient(ellipse_at_top,_rgba(13,148,136,0.22),_transparent_55%),radial-gradient(ellipse_at_bottom_right,_rgba(234,88,12,0.14),_transparent_45%)]" />
+      <section className="relative overflow-hidden border-b border-[var(--border)]">
+        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_color-mix(in_srgb,var(--primary)_12%,transparent),_transparent_58%),radial-gradient(ellipse_at_bottom_right,_color-mix(in_srgb,var(--secondary)_8%,transparent),_transparent_48%)]" />
         <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
           <div className="max-w-3xl">
-            <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-4xl lg:text-5xl">
+            <p className="mb-3 inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--primary)]">
+              <Sparkles className="h-3.5 w-3.5" {...iconProps} />
+              {settings.platform_name}
+            </p>
+            <h1 className="text-3xl font-extrabold leading-tight tracking-tight text-ink sm:text-4xl lg:text-5xl">
               {tr("heroTitle")}
             </h1>
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-600 dark:text-slate-300 sm:text-lg">
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted-ink sm:text-lg">
               {tr("heroSubtitle")}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
                 href="/stocks"
-                className="inline-flex items-center justify-center rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white shadow-sm shadow-teal-600/30 transition hover:bg-teal-500"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--primary)] px-5 py-3 text-sm font-bold text-white transition hover:opacity-90"
               >
                 {tr("ctaStocks")}
+                <ArrowRight className="h-4 w-4 rtl:rotate-180" {...iconProps} />
               </Link>
               {settings.news_enabled ? (
                 <Link
                   href="/news"
-                  className="inline-flex items-center justify-center rounded-xl border border-orange-300 bg-orange-50 px-5 py-3 text-sm font-bold text-orange-700 transition hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--secondary)_35%,var(--border))] bg-[var(--secondary-soft)] px-5 py-3 text-sm font-bold text-[var(--secondary)] transition hover:opacity-90"
                 >
                   {tr("ctaNews")}
                 </Link>
@@ -97,31 +128,32 @@ export function HomePage({
       </section>
 
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{tr("featuresTitle")}</h2>
+        <h2 className="text-2xl font-bold text-ink">{tr("featuresTitle")}</h2>
         <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-3">
-          {features.map((feature) => (
-            <div
-              key={feature.title}
-              className="rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
-            >
-              <div className="mb-4 h-1.5 w-12 rounded-full bg-gradient-to-r from-teal-500 to-orange-500" />
-              <h3 className="text-lg font-bold text-slate-900 dark:text-white">{feature.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                {feature.desc}
-              </p>
-            </div>
-          ))}
+          {features.map((feature) => {
+            const Icon = feature.icon;
+            return (
+              <div key={feature.title} className="surface-card rounded-2xl p-6">
+                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--primary-soft)] text-[var(--primary)]">
+                  <Icon className="h-5 w-5" {...iconProps} />
+                </div>
+                <h3 className="text-lg font-bold text-ink">{feature.title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-muted-ink">{feature.desc}</p>
+              </div>
+            );
+          })}
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
         <div className="mb-6 flex items-end justify-between gap-3">
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white">{tr("moversTitle")}</h2>
+          <h2 className="text-2xl font-bold text-ink">{tr("moversTitle")}</h2>
           <Link
             href="/stocks"
-            className="text-sm font-semibold text-teal-700 hover:text-teal-600 dark:text-teal-300"
+            className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--primary)] hover:opacity-80"
           >
             {tr("viewAllStocks")}
+            <ArrowRight className="h-3.5 w-3.5 rtl:rotate-180" {...iconProps} />
           </Link>
         </div>
 
@@ -129,9 +161,15 @@ export function HomePage({
           <DataErrorBanner message={loadError} onRetry={() => void refresh()} />
         </div>
 
-        {loadError && movers.length === 0 ? null : movers.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/50">
-            <p className="text-sm text-slate-500 dark:text-slate-400">{tr("emptyActiveStocks")}</p>
+        {loadError && movers.length === 0 ? null : refreshing && movers.length === 0 ? (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <StockCardSkeleton key={i} />
+            ))}
+          </div>
+        ) : movers.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-6 py-12 text-center">
+            <p className="text-sm text-muted-ink">{tr("emptyActiveStocks")}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">

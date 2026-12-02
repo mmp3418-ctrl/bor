@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { FileText, StickyNote } from "lucide-react";
 import { useApp } from "@/context/AppProviders";
 import { formatPrice, toLyd } from "@/lib/format";
 import { normalizeSentiment } from "@/lib/notes";
 import { sectorLabel } from "@/lib/sectors";
 import type { StockData } from "@/lib/types";
 import { ChangeBadge } from "./ChangeBadge";
+
+const iconProps = { strokeWidth: 1.75, absoluteStrokeWidth: true as const };
 
 function sentimentLabel(
   sentiment: string | null,
@@ -34,27 +37,28 @@ export function StockCard({ stock }: { stock: StockData }) {
   return (
     <Link
       href={`/stocks/${stock.symbol}`}
-      className="group block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-600"
+      className="surface-card group block rounded-2xl p-5 transition hover:border-[color-mix(in_srgb,var(--primary)_45%,var(--border))]"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="truncate text-base font-bold text-slate-900 group-hover:text-teal-700 dark:text-white dark:group-hover:text-teal-300">
+          <h3 className="truncate text-base font-bold text-ink transition group-hover:text-[var(--primary)]">
             {locale === "ar" && stock.nameAr ? stock.nameAr : stock.name}
           </h3>
           {locale === "ar" && stock.nameAr ? (
-            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">{stock.name}</p>
+            <p className="mt-0.5 truncate text-xs text-muted-ink">{stock.name}</p>
           ) : null}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="inline-flex rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold tracking-wide text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+            <span className="inline-flex rounded-md bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-semibold tracking-wide text-muted-ink">
               {stock.symbol}
             </span>
-            <span className="inline-flex rounded-md bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-700 dark:bg-teal-950/50 dark:text-teal-300">
+            <span className="inline-flex rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
               {sectorLabel(stock.sector, locale)}
             </span>
           </div>
         </div>
         {stock.notesCount > 0 && (
-          <span className="shrink-0 rounded-full bg-orange-50 px-2.5 py-1 text-[11px] font-semibold text-orange-700 dark:bg-orange-950/40 dark:text-orange-300">
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--secondary-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--secondary)]">
+            <StickyNote className="h-3 w-3" {...iconProps} />
             {tr("notesPreview")} · {stock.notesCount}
           </span>
         )}
@@ -62,14 +66,14 @@ export function StockCard({ stock }: { stock: StockData }) {
 
       <div className="mt-5 space-y-2">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-xs text-slate-500 dark:text-slate-400">{tr("priceUsd")}</span>
-          <span className="text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+          <span className="text-xs text-muted-ink">{tr("priceUsd")}</span>
+          <span className="text-lg font-bold font-mono-nums text-ink">
             ${formatPrice(quote?.current, locale)}
           </span>
         </div>
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-xs text-slate-500 dark:text-slate-400">{tr("priceLyd")}</span>
-          <span className="text-sm font-semibold tabular-nums text-teal-700 dark:text-teal-300">
+          <span className="text-xs text-muted-ink">{tr("priceLyd")}</span>
+          <span className="text-sm font-semibold font-mono-nums text-[var(--primary)]">
             {formatPrice(lyd, locale)} {tr("exchangeSuffix")}
           </span>
         </div>
@@ -83,10 +87,10 @@ export function StockCard({ stock }: { stock: StockData }) {
         {metrics.map((metric) => (
           <div
             key={metric.label}
-            className="rounded-xl bg-slate-50 px-2.5 py-2 dark:bg-slate-800/70"
+            className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-2"
           >
-            <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">{metric.label}</p>
-            <p className="mt-1 text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+            <p className="text-[10px] font-medium text-muted-ink">{metric.label}</p>
+            <p className="mt-1 text-xs font-semibold font-mono-nums text-ink">
               ${formatPrice(metric.value, locale)}
             </p>
           </div>
@@ -94,20 +98,21 @@ export function StockCard({ stock }: { stock: StockData }) {
       </div>
 
       {stock.notePreviews.length > 0 ? (
-        <div className="mt-4 space-y-2 rounded-xl border border-orange-200/70 bg-orange-50/70 p-3 dark:border-orange-500/20 dark:bg-orange-950/20">
+        <div className="mt-4 space-y-2 rounded-xl border border-[color-mix(in_srgb,var(--secondary)_28%,var(--border))] bg-[var(--secondary-soft)] p-3">
           {stock.notePreviews.map((preview) => (
             <div key={preview.id} className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] font-bold tracking-wide text-orange-700 dark:text-orange-300">
+                <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wide text-[var(--secondary)]">
+                  <FileText className="h-3 w-3" {...iconProps} />
                   {sentimentLabel(preview.sentiment, tr)}
                 </span>
                 {preview.target_price != null ? (
-                  <span className="text-[10px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="text-[10px] font-semibold font-mono-nums text-muted-ink">
                     {tr("targetPrice")}: ${formatPrice(preview.target_price, locale)}
                   </span>
                 ) : null}
               </div>
-              <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+              <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-ink">
                 {preview.title ? `${preview.title}: ` : ""}
                 {preview.snippet}
               </p>

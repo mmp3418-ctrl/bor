@@ -1,15 +1,18 @@
 "use client";
 
+import { ArrowUpRight, Newspaper } from "lucide-react";
 import { useApp } from "@/context/AppProviders";
 import { formatDateTime } from "@/lib/format";
 import type { MarketNewsItem } from "@/lib/types";
+
+const iconProps = { strokeWidth: 1.75, absoluteStrokeWidth: true as const };
 
 export function NewsCard({ item }: { item: MarketNewsItem }) {
   const { locale, tr } = useApp();
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-teal-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-teal-600">
-      <div className="aspect-[16/9] overflow-hidden bg-gradient-to-br from-teal-800 to-slate-900">
+    <article className="surface-card overflow-hidden rounded-2xl transition hover:border-[color-mix(in_srgb,var(--primary)_40%,var(--border))]">
+      <div className="aspect-[16/9] overflow-hidden bg-[var(--surface-muted)]">
         {item.image ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -22,38 +25,36 @@ export function NewsCard({ item }: { item: MarketNewsItem }) {
             }}
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-sm font-medium text-teal-100/70">
+          <div className="flex h-full items-center justify-center gap-2 text-sm font-medium text-muted-ink">
+            <Newspaper className="h-5 w-5 text-[var(--primary)]" {...iconProps} />
             {tr("newsTitle")}
           </div>
         )}
       </div>
       <div className="space-y-3 p-5">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-ink">
+          <span className="rounded-md bg-[var(--surface-muted)] px-2 py-0.5 font-semibold text-ink">
             {item.source || "—"}
           </span>
           {item.category ? (
-            <span className="rounded-md bg-teal-50 px-2 py-0.5 font-semibold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+            <span className="rounded-md bg-[var(--primary-soft)] px-2 py-0.5 font-semibold text-[var(--primary)]">
               {item.category}
             </span>
           ) : null}
-          <span className="tabular-nums">{formatDateTime(item.datetime, locale)}</span>
+          <span className="font-mono-nums">{formatDateTime(item.datetime, locale)}</span>
         </div>
-        <h3 className="text-base font-bold leading-snug text-slate-900 dark:text-white">
-          {item.headline}
-        </h3>
+        <h3 className="text-base font-bold leading-snug text-ink">{item.headline}</h3>
         {item.summary && (
-          <p className="line-clamp-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-            {item.summary}
-          </p>
+          <p className="line-clamp-3 text-sm leading-relaxed text-muted-ink">{item.summary}</p>
         )}
         <a
           href={item.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex text-sm font-semibold text-orange-600 transition hover:text-orange-500 dark:text-orange-400"
+          className="inline-flex items-center gap-1 text-sm font-semibold text-[var(--secondary)] transition hover:opacity-80"
         >
-          {tr("readMore")} →
+          {tr("readMore")}
+          <ArrowUpRight className="h-3.5 w-3.5" {...iconProps} />
         </a>
       </div>
     </article>

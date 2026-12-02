@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { ArrowLeftRight, Moon, Sun } from "lucide-react";
 import { useApp } from "@/context/AppProviders";
 import { formatExchangeRate } from "@/lib/format";
+
+const iconProps = { strokeWidth: 1.75, absoluteStrokeWidth: true as const };
 
 export function Header() {
   const { settings, locale, theme, toggleLocale, toggleTheme, tr } = useApp();
@@ -16,13 +19,13 @@ export function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 border-b border-teal-900/10 bg-white/85 backdrop-blur-md dark:border-teal-100/10 dark:bg-slate-950/85">
+    <header className="glass-panel sticky top-0 z-50 rounded-none border-x-0 border-t-0">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
         <Link href="/" className="group flex min-w-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-600 to-teal-400 text-sm font-bold text-white shadow-sm shadow-teal-600/30">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--primary)] text-sm font-bold text-white">
             ب
           </span>
-          <span className="truncate text-sm font-bold tracking-tight text-slate-900 transition group-hover:text-teal-700 dark:text-white dark:group-hover:text-teal-300 sm:text-base">
+          <span className="truncate text-sm font-bold tracking-tight text-ink transition group-hover:text-[var(--primary)] sm:text-base">
             {settings.platform_name}
           </span>
         </Link>
@@ -37,8 +40,8 @@ export function Header() {
                 href={link.href}
                 className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
                   active
-                    ? "bg-teal-50 text-teal-700 dark:bg-teal-950/60 dark:text-teal-300"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+                    ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                    : "text-muted-ink hover:bg-[var(--surface-muted)] hover:text-ink"
                 }`}
               >
                 {link.label}
@@ -48,16 +51,17 @@ export function Header() {
         </nav>
 
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-1.5 rounded-full border border-orange-200 bg-orange-50 px-3 py-1.5 text-xs font-semibold text-orange-700 tabular-nums dark:border-orange-500/30 dark:bg-orange-950/40 dark:text-orange-300 sm:flex">
+          <div className="hidden items-center gap-1.5 rounded-lg border border-[color-mix(in_srgb,var(--secondary)_28%,var(--border))] bg-[var(--secondary-soft)] px-3 py-1.5 text-xs font-semibold text-[var(--secondary)] tabular-nums sm:flex">
+            <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" {...iconProps} />
             <span>{tr("exchangeLabel")}</span>
-            <span>{formatExchangeRate(settings.usd_to_lyd, locale)}</span>
+            <span className="font-mono-nums">{formatExchangeRate(settings.usd_to_lyd, locale)}</span>
             <span>{tr("exchangeSuffix")}</span>
           </div>
 
           <button
             type="button"
             onClick={toggleLocale}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-500"
+            className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1.5 text-xs font-bold text-ink transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
             aria-label="Toggle language"
           >
             {locale === "ar" ? tr("langEn") : tr("langAr")}
@@ -66,15 +70,19 @@ export function Header() {
           <button
             type="button"
             onClick={toggleTheme}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 transition hover:border-teal-300 hover:text-teal-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-500"
+            className="inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-ink transition hover:border-[var(--primary)] hover:text-[var(--primary)]"
             aria-label="Toggle theme"
           >
-            {theme === "dark" ? tr("themeLight") : tr("themeDark")}
+            {theme === "dark" ? (
+              <Sun className="h-4 w-4" {...iconProps} />
+            ) : (
+              <Moon className="h-4 w-4" {...iconProps} />
+            )}
           </button>
         </div>
       </div>
 
-      <nav className="flex border-t border-slate-100 px-2 py-1 md:hidden dark:border-slate-800">
+      <nav className="flex border-t border-[var(--border)] px-2 py-1 md:hidden">
         {links.map((link) => {
           const active =
             pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
@@ -84,8 +92,8 @@ export function Header() {
               href={link.href}
               className={`flex-1 rounded-lg px-2 py-2 text-center text-xs font-semibold ${
                 active
-                  ? "bg-teal-50 text-teal-700 dark:bg-teal-950/50 dark:text-teal-300"
-                  : "text-slate-600 dark:text-slate-300"
+                  ? "bg-[var(--primary-soft)] text-[var(--primary)]"
+                  : "text-muted-ink"
               }`}
             >
               {link.label}

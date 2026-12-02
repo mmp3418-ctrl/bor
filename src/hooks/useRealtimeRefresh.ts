@@ -5,7 +5,7 @@ import { supabase } from "@/lib/supabase";
 
 /**
  * Realtime postgres_changes + silent polling + refetch on focus/visibility.
- * Ensures Admin Dashboard stock enable/add updates appear immediately.
+ * Debounces bursts so Admin enable/add syncs quickly without noisy re-renders.
  */
 export function useRealtimeRefresh({
   channelName,
@@ -22,18 +22,42 @@ export function useRealtimeRefresh({
 }) {
   const onRefreshRef = useRef(onRefresh);
   onRefreshRef.current = onRefresh;
-
   const tablesKey = tables.slice().sort().join("|");
 
   useEffect(() => {
     let cancelled = false;
+    let debounceTimer: number | null = null;
+    let inFlight = false;
+    let queued = false;
     const tableList = tablesKey.split("|").filter(Boolean);
 
-    const run = () => {
+    const execute = async () => {
       if (cancelled) return;
-      void Promise.resolve(onRefreshRef.current()).catch(() => {
+      if (inFlight) {
+        queued = true;
+        return;
+      }
+      inFlight = true;
+      try {
+        await Promise.resolve(onRefreshRef.current());
+      } catch {
         // silent
-      });
+      } finally {
+        inFlight = false;
+        if (queued && !cancelled) {
+          queued = false;
+          schedule(80);
+        }
+      }
+    };
+
+    const schedule = (delay = 180) => {
+      if (cancelled) return;
+      if (debounceTimer != null) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = null;
+        void execute();
+      }, delay);
     };
 
     let channel = supabase.channel(channelName);
@@ -41,22 +65,20 @@ export function useRealtimeRefresh({
       channel = channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table },
-        () => run(),
+        () => schedule(160),
       );
     }
 
     channel.subscribe((status) => {
       if (cancelled) return;
-      if (status === "SUBSCRIBED") {
-        run();
-      }
+      if (status === "SUBSCRIBED") schedule(40);
     });
 
-    const timer = window.setInterval(run, intervalMs);
+    const timer = window.setInterval(() => schedule(0), intervalMs);
 
-    const onFocus = () => run();
+    const onFocus = () => schedule(0);
     const onVisibility = () => {
-      if (document.visibilityState === "visible") run();
+      if (document.visibilityState === "visible") schedule(0);
     };
 
     if (refreshOnFocus) {
@@ -67,6 +89,7 @@ export function useRealtimeRefresh({
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      if (debounceTimer != null) window.clearTimeout(debounceTimer);
       if (refreshOnFocus) {
         window.removeEventListener("focus", onFocus);
         document.removeEventListener("visibilitychange", onVisibility);

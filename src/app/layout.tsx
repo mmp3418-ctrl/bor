@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Cairo, Manrope } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, IBM_Plex_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { AppProviders } from "@/context/AppProviders";
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
@@ -7,15 +7,24 @@ import { getPlatformSettings } from "@/lib/data";
 import { DEFAULT_PLATFORM_NAME } from "@/lib/constants";
 import "./globals.css";
 
-const cairo = Cairo({
+const ibmPlexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
-  variable: "--font-cairo",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-ibm-plex-arabic",
   display: "swap",
 });
 
-const manrope = Manrope({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-manrope",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  variable: "--font-ibm-plex-mono",
   display: "swap",
 });
 
@@ -51,8 +60,13 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} ${manrope.variable} h-full`} suppressHydrationWarning>
-      <body className="min-h-full flex flex-col bg-[var(--background)] text-[var(--foreground)] antialiased">
+    <html
+      lang="ar"
+      dir="rtl"
+      className={`${ibmPlexArabic.variable} ${plusJakarta.variable} ${ibmPlexMono.variable} h-full`}
+      suppressHydrationWarning
+    >
+      <body className="flex min-h-full flex-col bg-background text-ink antialiased">
         <AppProviders initialSettings={initialSettings}>
           <Header />
           <main className="flex-1">{children}</main>
