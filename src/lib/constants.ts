@@ -12,7 +12,8 @@ export const ENV = {
 
 export const DEFAULT_PLATFORM_NAME = "منصة البورصة والتحليل المالي";
 export const DEFAULT_USD_TO_LYD = 7.5;
-export const DEFAULT_NEWS_ENABLED = true;
+/** News stays off until Admin explicitly enables it. */
+export const DEFAULT_NEWS_ENABLED = false;
 
 export type CuratedSector =
   | "technology"

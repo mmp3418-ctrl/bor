@@ -1,7 +1,6 @@
 import {
   DEFAULT_NEWS_ENABLED,
   DEFAULT_PLATFORM_NAME,
-  DEFAULT_STOCKS,
   DEFAULT_USD_TO_LYD,
 } from "./constants";
 import {
@@ -11,7 +10,9 @@ import {
   fetchQuote,
   fetchQuotesBatch,
 } from "./market";
+import { toNotePreview } from "./notes";
 import { getCuratedMeta, resolveSector } from "./sectors";
+import { parsePlatformSettings, SETTINGS_FALLBACK } from "./settings";
 import { supabase } from "./supabase";
 import type {
   MarketNewsItem,
@@ -19,19 +20,19 @@ import type {
   PlatformSettings,
   StockData,
   StockNote,
+  StockNotePreview,
   StockRow,
   StockSector,
 } from "./types";
 
-function isStockActive(row: StockRow): boolean {
-  if (row.enabled === false || row.is_active === false || row.active === false) return false;
-  return true;
+/** Exact schema: only `is_active === true`. */
+export function isStockActive(row: StockRow): boolean {
+  return row.is_active === true;
 }
 
 function resolveStockName(row: StockRow | undefined, symbol: string, profileName?: string): string {
   if (profileName) return profileName;
   if (row?.name) return row.name;
-  if (row?.company_name) return row.company_name;
   const curated = getCuratedMeta(symbol);
   if (curated) return curated.name;
   return symbol;
@@ -39,30 +40,16 @@ function resolveStockName(row: StockRow | undefined, symbol: string, profileName
 
 export async function getPlatformSettings(): Promise<PlatformSettings> {
   try {
-    const { data, error } = await supabase.from("platform_settings").select("*").limit(1).maybeSingle();
-    if (error || !data) {
-      return {
-        platform_name: DEFAULT_PLATFORM_NAME,
-        usd_to_lyd: DEFAULT_USD_TO_LYD,
-        news_enabled: DEFAULT_NEWS_ENABLED,
-      };
-    }
-    const row = data as Record<string, unknown>;
-    const name =
-      (row.platform_name as string) ||
-      (row.title as string) ||
-      (row.name as string) ||
-      DEFAULT_PLATFORM_NAME;
-    const rateRaw = row.usd_to_lyd ?? row.exchange_rate ?? row.usd_lyd;
-    const rate = typeof rateRaw === "number" ? rateRaw : Number(rateRaw);
-    const newsRaw = row.news_enabled ?? row.newsEnabled ?? row.enable_news;
-    return {
-      platform_name: name,
-      usd_to_lyd: Number.isFinite(rate) && rate > 0 ? rate : DEFAULT_USD_TO_LYD,
-      news_enabled: newsRaw === false || newsRaw === "false" ? false : true,
-    };
+    const { data, error } = await supabase
+      .from("platform_settings")
+      .select("id, platform_name, usd_to_lyd, news_enabled")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error || !data) return { ...SETTINGS_FALLBACK };
+    return parsePlatformSettings(data as Record<string, unknown>);
   } catch {
     return {
+      id: 1,
       platform_name: DEFAULT_PLATFORM_NAME,
       usd_to_lyd: DEFAULT_USD_TO_LYD,
       news_enabled: DEFAULT_NEWS_ENABLED,
@@ -70,114 +57,88 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
   }
 }
 
-/** Merge curated market universe with any active Supabase stocks. */
+/** Only active admin stocks, ordered by `sort_order` asc. No hardcoded fallbacks. */
 export async function getActiveStocks(): Promise<StockRow[]> {
-  const bySymbol = new Map<string, StockRow>();
-
-  for (const stock of DEFAULT_STOCKS) {
-    bySymbol.set(stock.symbol.toUpperCase(), {
-      symbol: stock.symbol.toUpperCase(),
-      name: stock.name,
-      sector: stock.sector,
-      enabled: true,
-    });
-  }
-
   try {
-    const { data, error } = await supabase.from("stocks").select("*");
-    if (!error && data && data.length > 0) {
-      for (const raw of data as StockRow[]) {
-        if (!raw.symbol || !isStockActive(raw)) continue;
-        const symbol = raw.symbol.toUpperCase();
-        const existing = bySymbol.get(symbol);
-        bySymbol.set(symbol, {
-          ...existing,
-          ...raw,
-          symbol,
-          name: raw.name || raw.company_name || existing?.name || symbol,
-          sector: raw.sector || raw.category || existing?.sector || null,
-          enabled: true,
-        });
-      }
-    }
-  } catch {
-    // keep curated list silently
-  }
+    const { data, error } = await supabase
+      .from("stocks")
+      .select("id, symbol, name, sector, is_active, sort_order")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true });
 
-  return Array.from(bySymbol.values()).sort((a, b) => a.symbol.localeCompare(b.symbol));
-}
+    if (error || !data || data.length === 0) return [];
 
-export async function getStockNotes(symbol?: string): Promise<StockNote[]> {
-  try {
-    let query = supabase.from("stock_notes").select("*").order("created_at", { ascending: false });
-    if (symbol) {
-      query = query.ilike("symbol", symbol);
-    }
-    const { data, error } = await query;
-    if (error || !data) return [];
-    return data as StockNote[];
+    return (data as StockRow[])
+      .filter((row) => row.is_active === true && !!row.symbol)
+      .map((row) => ({
+        ...row,
+        symbol: String(row.symbol).toUpperCase().trim(),
+        sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,
+      }))
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
   } catch {
     return [];
   }
 }
 
-export async function getNotesCountBySymbol(symbols: string[]): Promise<Record<string, number>> {
-  const counts: Record<string, number> = {};
-  symbols.forEach((s) => {
-    counts[s.toUpperCase()] = 0;
-  });
+export async function getStockNotes(symbol?: string): Promise<StockNote[]> {
   try {
-    const { data, error } = await supabase.from("stock_notes").select("symbol");
-    if (error || !data) return counts;
-    for (const row of data as { symbol?: string }[]) {
-      const key = (row.symbol || "").toUpperCase();
-      if (!key) continue;
-      counts[key] = (counts[key] || 0) + 1;
-    }
-    return counts;
+    const { data, error } = await supabase
+      .from("stock_notes")
+      .select("id, symbol, title, content, sentiment, target_price, created_at")
+      .order("created_at", { ascending: false });
+    if (error || !data) return [];
+    const notes = data as StockNote[];
+    if (!symbol) return notes;
+    const upper = symbol.toUpperCase();
+    return notes.filter((note) => String(note.symbol || "").toUpperCase() === upper);
   } catch {
-    return counts;
+    return [];
   }
 }
 
-function isNewsVisible(state: NewsItemState): boolean {
-  if (state.hidden === true) return false;
-  if (state.visible === false || state.is_visible === false || state.enabled === false) return false;
-  return true;
+export async function getNotesBySymbolMap(
+  symbols: string[],
+): Promise<Record<string, StockNote[]>> {
+  const map: Record<string, StockNote[]> = {};
+  symbols.forEach((s) => {
+    map[s.toUpperCase()] = [];
+  });
+  try {
+    const { data, error } = await supabase
+      .from("stock_notes")
+      .select("id, symbol, title, content, sentiment, target_price, created_at")
+      .order("created_at", { ascending: false });
+    if (error || !data) return map;
+    for (const note of data as StockNote[]) {
+      const key = String(note.symbol || "")
+        .toUpperCase()
+        .trim();
+      if (!key || !(key in map)) continue;
+      map[key].push(note);
+    }
+    return map;
+  } catch {
+    return map;
+  }
 }
 
-export async function getNewsVisibilityMap(): Promise<{
-  hasRules: boolean;
-  visibleIds: Set<string>;
-  hiddenIds: Set<string>;
-  visibleUrls: Set<string>;
-  hiddenUrls: Set<string>;
-}> {
-  const visibleIds = new Set<string>();
-  const hiddenIds = new Set<string>();
-  const visibleUrls = new Set<string>();
-  const hiddenUrls = new Set<string>();
+export async function getHiddenNewsIds(): Promise<Set<string>> {
+  const hidden = new Set<string>();
   try {
-    const { data, error } = await supabase.from("news_items_state").select("*");
-    if (error || !data || data.length === 0) {
-      return { hasRules: false, visibleIds, hiddenIds, visibleUrls, hiddenUrls };
-    }
+    const { data, error } = await supabase
+      .from("news_items_state")
+      .select("news_id, headline, is_hidden")
+      .eq("is_hidden", true);
+    if (error || !data) return hidden;
     for (const raw of data as NewsItemState[]) {
-      const id = raw.news_id != null ? String(raw.news_id) : raw.id != null ? String(raw.id) : "";
-      const url = (raw.url || "").trim();
-      const visible = isNewsVisible(raw);
-      if (id) {
-        if (visible) visibleIds.add(id);
-        else hiddenIds.add(id);
-      }
-      if (url) {
-        if (visible) visibleUrls.add(url);
-        else hiddenUrls.add(url);
-      }
+      if (raw.is_hidden !== true) continue;
+      if (raw.news_id != null) hidden.add(String(raw.news_id));
+      if (raw.headline) hidden.add(raw.headline.trim().toLowerCase());
     }
-    return { hasRules: true, visibleIds, hiddenIds, visibleUrls, hiddenUrls };
+    return hidden;
   } catch {
-    return { hasRules: false, visibleIds, hiddenIds, visibleUrls, hiddenUrls };
+    return hidden;
   }
 }
 
@@ -186,32 +147,33 @@ function toStockData(
   row: StockRow | undefined,
   quote: StockData["quote"],
   profile: StockData["profile"],
-  notesCount: number,
+  notes: StockNote[],
 ): StockData {
   const curated = getCuratedMeta(symbol);
-  const sector: StockSector = resolveSector(
-    symbol,
-    row?.sector || row?.category,
-    profile?.industry,
-  );
+  const sector: StockSector = resolveSector(symbol, row?.sector, profile?.industry);
+  const notePreviews: StockNotePreview[] = notes.slice(0, 2).map(toNotePreview);
   return {
     symbol,
     name: resolveStockName(row, symbol, profile?.name),
     nameAr: curated?.nameAr,
     sector,
+    sortOrder: row?.sort_order ?? 0,
     quote,
     profile,
-    notesCount,
+    notesCount: notes.length,
+    notePreviews,
   };
 }
 
 export async function getEnrichedStocks(): Promise<StockData[]> {
   const rows = await getActiveStocks();
+  if (rows.length === 0) return [];
+
   const symbols = rows.map((r) => r.symbol.toUpperCase());
-  const [quotes, profiles, noteCounts] = await Promise.all([
+  const [quotes, profiles, notesMap] = await Promise.all([
     fetchQuotesBatch(symbols),
     fetchProfilesBatch(symbols),
-    getNotesCountBySymbol(symbols),
+    getNotesBySymbolMap(symbols),
   ]);
 
   return rows.map((row) => {
@@ -221,7 +183,7 @@ export async function getEnrichedStocks(): Promise<StockData[]> {
       row,
       quotes[symbol] || null,
       profiles[symbol] || null,
-      noteCounts[symbol] || 0,
+      notesMap[symbol] || [],
     );
   });
 }
@@ -233,19 +195,19 @@ export async function getEnrichedStock(symbol: string): Promise<{
   const upper = symbol.toUpperCase();
   const rows = await getActiveStocks();
   const row = rows.find((r) => r.symbol.toUpperCase() === upper);
-  const curated = getCuratedMeta(upper);
+
+  if (!row) {
+    return { stock: null, notes: [] };
+  }
+
   const [quote, profile, notes] = await Promise.all([
     fetchQuote(upper),
     fetchProfile(upper),
     getStockNotes(upper),
   ]);
 
-  if (!row && !curated && !quote && !profile) {
-    return { stock: null, notes: [] };
-  }
-
   return {
-    stock: toStockData(upper, row, quote, profile, notes.length),
+    stock: toStockData(upper, row, quote, profile, notes),
     notes,
   };
 }
@@ -254,16 +216,12 @@ export async function getFilteredNews(): Promise<MarketNewsItem[]> {
   const settings = await getPlatformSettings();
   if (!settings.news_enabled) return [];
 
-  const [news, visibility] = await Promise.all([fetchMarketNews(), getNewsVisibilityMap()]);
-
-  if (!visibility.hasRules) return news;
+  const [news, hidden] = await Promise.all([fetchMarketNews(), getHiddenNewsIds()]);
+  if (hidden.size === 0) return news;
 
   return news.filter((item) => {
-    const id = String(item.id);
-    if (visibility.hiddenIds.has(id) || visibility.hiddenUrls.has(item.url)) return false;
-    if (visibility.visibleIds.size > 0 || visibility.visibleUrls.size > 0) {
-      return visibility.visibleIds.has(id) || visibility.visibleUrls.has(item.url);
-    }
+    if (hidden.has(String(item.id))) return false;
+    if (hidden.has(item.headline.trim().toLowerCase())) return false;
     return true;
   });
 }

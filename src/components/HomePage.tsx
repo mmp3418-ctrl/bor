@@ -1,12 +1,46 @@
 "use client";
 
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/context/AppProviders";
+import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import type { StockData } from "@/lib/types";
 import { StockCard } from "./StockCard";
 
+function pickFeatured(stocks: StockData[]): StockData[] {
+  return [...stocks]
+    .sort(
+      (a, b) =>
+        Math.abs(b.quote?.percentChange ?? 0) - Math.abs(a.quote?.percentChange ?? 0),
+    )
+    .slice(0, 4);
+}
+
 export function HomePage({ featured }: { featured: StockData[] }) {
-  const { tr } = useApp();
+  const { tr, settings } = useApp();
+  const [movers, setMovers] = useState(featured);
+
+  useEffect(() => {
+    setMovers(featured);
+  }, [featured]);
+
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/stocks", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { stocks?: StockData[] };
+      if (Array.isArray(data.stocks)) setMovers(pickFeatured(data.stocks));
+    } catch {
+      // silent
+    }
+  }, []);
+
+  useRealtimeRefresh({
+    channelName: "home_stocks_realtime",
+    tables: ["stocks", "stock_notes", "platform_settings"],
+    onRefresh: refresh,
+    intervalMs: 45000,
+  });
 
   const features = [
     { title: tr("feature1Title"), desc: tr("feature1Desc") },
@@ -33,12 +67,14 @@ export function HomePage({ featured }: { featured: StockData[] }) {
               >
                 {tr("ctaStocks")}
               </Link>
-              <Link
-                href="/news"
-                className="inline-flex items-center justify-center rounded-xl border border-orange-300 bg-orange-50 px-5 py-3 text-sm font-bold text-orange-700 transition hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
-              >
-                {tr("ctaNews")}
-              </Link>
+              {settings.news_enabled ? (
+                <Link
+                  href="/news"
+                  className="inline-flex items-center justify-center rounded-xl border border-orange-300 bg-orange-50 px-5 py-3 text-sm font-bold text-orange-700 transition hover:bg-orange-100 dark:border-orange-500/40 dark:bg-orange-950/40 dark:text-orange-300 dark:hover:bg-orange-950/70"
+                >
+                  {tr("ctaNews")}
+                </Link>
+              ) : null}
             </div>
           </div>
         </div>
@@ -72,11 +108,18 @@ export function HomePage({ featured }: { featured: StockData[] }) {
             {tr("viewAllStocks")}
           </Link>
         </div>
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {featured.slice(0, 4).map((stock) => (
-            <StockCard key={stock.symbol} stock={stock} />
-          ))}
-        </div>
+
+        {movers.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/50">
+            <p className="text-sm text-slate-500 dark:text-slate-400">{tr("emptyActiveStocks")}</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {movers.slice(0, 4).map((stock) => (
+              <StockCard key={stock.symbol} stock={stock} />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

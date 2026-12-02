@@ -12,7 +12,7 @@ export function Header() {
   const links = [
     { href: "/", label: tr("navHome") },
     { href: "/stocks", label: tr("navStocks") },
-    { href: "/news", label: tr("navNews") },
+    ...(settings.news_enabled ? [{ href: "/news", label: tr("navNews") }] : []),
   ];
 
   return (
@@ -29,7 +29,8 @@ export function Header() {
 
         <nav className="hidden items-center gap-1 md:flex">
           {links.map((link) => {
-            const active = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
+            const active =
+              pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
             return (
               <Link
                 key={link.href}
@@ -75,7 +76,8 @@ export function Header() {
 
       <nav className="flex border-t border-slate-100 px-2 py-1 md:hidden dark:border-slate-800">
         {links.map((link) => {
-          const active = pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
+          const active =
+            pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href));
           return (
             <Link
               key={link.href}

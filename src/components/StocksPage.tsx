@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/context/AppProviders";
+import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { SECTOR_KEYS } from "@/lib/constants";
 import { sectorLabel } from "@/lib/sectors";
-import { supabase } from "@/lib/supabase";
 import type { StockData, StockFilter, StockSector, StockSort } from "@/lib/types";
 import { StockCard } from "./StockCard";
 
@@ -20,32 +20,23 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
     setStocks(initialStocks);
   }, [initialStocks]);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel("stocks_realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "stocks" }, () => {
-        void refresh();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "stock_notes" }, () => {
-        void refresh();
-      })
-      .subscribe();
-
-    async function refresh() {
-      try {
-        const res = await fetch("/api/stocks", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as { stocks?: StockData[] };
-        if (Array.isArray(data.stocks)) setStocks(data.stocks);
-      } catch {
-        // silent
-      }
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/stocks", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { stocks?: StockData[] };
+      if (Array.isArray(data.stocks)) setStocks(data.stocks);
+    } catch {
+      // silent
     }
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, []);
+
+  useRealtimeRefresh({
+    channelName: "stocks_realtime",
+    tables: ["stocks", "stock_notes", "platform_settings"],
+    onRefresh: refresh,
+    intervalMs: 40000,
+  });
 
   const filters: { key: StockFilter; label: string }[] = [
     { key: "all", label: tr("filterAll") },
@@ -87,7 +78,7 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
     } else if (sort === "losers") {
       list.sort((a, b) => (a.quote?.percentChange ?? 0) - (b.quote?.percentChange ?? 0));
     } else {
-      list.sort((a, b) => a.symbol.localeCompare(b.symbol));
+      list.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.symbol.localeCompare(b.symbol));
     }
 
     return list;
@@ -197,7 +188,11 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
         </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {stocks.length === 0 ? (
+        <div className="mt-12 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/50">
+          <p className="text-sm text-slate-500 dark:text-slate-400">{tr("emptyActiveStocks")}</p>
+        </div>
+      ) : filtered.length === 0 ? (
         <p className="mt-12 text-center text-sm text-slate-500 dark:text-slate-400">{tr("noStocks")}</p>
       ) : (
         <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/context/AppProviders";
-import { supabase } from "@/lib/supabase";
+import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import type { MarketNewsItem } from "@/lib/types";
 import { NewsCard } from "./NewsCard";
 
@@ -15,46 +15,32 @@ export function NewsPage({
 }) {
   const { tr, settings } = useApp();
   const [news, setNews] = useState(initialNews);
-  const enabled = settings.news_enabled && newsEnabled;
+  const [remoteEnabled, setRemoteEnabled] = useState(newsEnabled);
+  const enabled = settings.news_enabled && remoteEnabled;
 
   useEffect(() => {
     setNews(initialNews);
-  }, [initialNews]);
+    setRemoteEnabled(newsEnabled);
+  }, [initialNews, newsEnabled]);
 
-  useEffect(() => {
-    const channel = supabase
-      .channel("news_state_realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "news_items_state" },
-        () => {
-          void refresh();
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "platform_settings" },
-        () => {
-          void refresh();
-        },
-      )
-      .subscribe();
-
-    async function refresh() {
-      try {
-        const res = await fetch("/api/news", { cache: "no-store" });
-        if (!res.ok) return;
-        const data = (await res.json()) as { news?: MarketNewsItem[]; newsEnabled?: boolean };
-        if (Array.isArray(data.news)) setNews(data.news);
-      } catch {
-        // silent
-      }
+  const refresh = useCallback(async () => {
+    try {
+      const res = await fetch("/api/news", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { news?: MarketNewsItem[]; newsEnabled?: boolean };
+      if (Array.isArray(data.news)) setNews(data.news);
+      if (typeof data.newsEnabled === "boolean") setRemoteEnabled(data.newsEnabled);
+    } catch {
+      // silent
     }
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
   }, []);
+
+  useRealtimeRefresh({
+    channelName: "news_state_realtime",
+    tables: ["news_items_state", "platform_settings"],
+    onRefresh: refresh,
+    intervalMs: 40000,
+  });
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
@@ -64,9 +50,9 @@ export function NewsPage({
       </div>
 
       {!enabled ? (
-        <p className="mt-12 text-center text-sm text-slate-500 dark:text-slate-400">
-          {tr("newsDisabled")}
-        </p>
+        <div className="mt-12 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-900/50">
+          <p className="text-sm text-slate-500 dark:text-slate-400">{tr("newsDisabled")}</p>
+        </div>
       ) : news.length === 0 ? (
         <p className="mt-12 text-center text-sm text-slate-500 dark:text-slate-400">{tr("newsEmpty")}</p>
       ) : (

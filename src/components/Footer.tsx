@@ -24,9 +24,11 @@ export function Footer() {
             <Link href="/stocks" className="hover:text-teal-700 dark:hover:text-teal-300">
               {tr("navStocks")}
             </Link>
-            <Link href="/news" className="hover:text-teal-700 dark:hover:text-teal-300">
-              {tr("navNews")}
-            </Link>
+            {settings.news_enabled ? (
+              <Link href="/news" className="hover:text-teal-700 dark:hover:text-teal-300">
+                {tr("navNews")}
+              </Link>
+            ) : null}
           </div>
         </div>
         <p className="text-xs text-slate-500 dark:text-slate-500">

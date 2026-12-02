@@ -3,9 +3,21 @@
 import Link from "next/link";
 import { useApp } from "@/context/AppProviders";
 import { formatPrice, toLyd } from "@/lib/format";
+import { normalizeSentiment } from "@/lib/notes";
 import { sectorLabel } from "@/lib/sectors";
 import type { StockData } from "@/lib/types";
 import { ChangeBadge } from "./ChangeBadge";
+
+function sentimentLabel(
+  sentiment: string | null,
+  tr: (key: "sentimentBullish" | "sentimentBearish" | "sentimentNeutral" | "note") => string,
+): string {
+  const s = normalizeSentiment(sentiment);
+  if (s.includes("bull") || s.includes("positive") || s.includes("إيجاب")) return tr("sentimentBullish");
+  if (s.includes("bear") || s.includes("negative") || s.includes("سلب")) return tr("sentimentBearish");
+  if (s.includes("neutral") || s.includes("محايد")) return tr("sentimentNeutral");
+  return sentiment?.trim() || tr("note");
+}
 
 export function StockCard({ stock }: { stock: StockData }) {
   const { locale, settings, tr } = useApp();
@@ -80,6 +92,29 @@ export function StockCard({ stock }: { stock: StockData }) {
           </div>
         ))}
       </div>
+
+      {stock.notePreviews.length > 0 ? (
+        <div className="mt-4 space-y-2 rounded-xl border border-orange-200/70 bg-orange-50/70 p-3 dark:border-orange-500/20 dark:bg-orange-950/20">
+          {stock.notePreviews.map((preview) => (
+            <div key={preview.id} className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[10px] font-bold tracking-wide text-orange-700 dark:text-orange-300">
+                  {sentimentLabel(preview.sentiment, tr)}
+                </span>
+                {preview.target_price != null ? (
+                  <span className="text-[10px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
+                    {tr("targetPrice")}: ${formatPrice(preview.target_price, locale)}
+                  </span>
+                ) : null}
+              </div>
+              <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-slate-700 dark:text-slate-300">
+                {preview.title ? `${preview.title}: ` : ""}
+                {preview.snippet}
+              </p>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </Link>
   );
 }

@@ -13,47 +13,38 @@ export type StockSector =
   | "other";
 
 export interface PlatformSettings {
+  id?: number;
   platform_name: string;
   usd_to_lyd: number;
   news_enabled: boolean;
 }
 
+/** Exact `stocks` table shape */
 export interface StockRow {
-  id?: string | number;
+  id: string | number;
   symbol: string;
-  name?: string | null;
-  company_name?: string | null;
-  sector?: string | null;
-  category?: string | null;
-  enabled?: boolean | null;
-  is_active?: boolean | null;
-  active?: boolean | null;
+  name: string | null;
+  sector: string | null;
+  is_active: boolean;
+  sort_order: number | null;
 }
 
+/** Exact `stock_notes` table shape */
 export interface StockNote {
   id: string | number;
   symbol: string;
-  title?: string | null;
-  content?: string | null;
-  body?: string | null;
-  note?: string | null;
-  analysis?: string | null;
-  prediction?: string | null;
-  note_type?: string | null;
-  type?: string | null;
-  author?: string | null;
-  created_at?: string | null;
+  title: string | null;
+  content: string | null;
+  sentiment: string | null;
+  target_price: number | null;
+  created_at: string | null;
 }
 
+/** Exact `news_items_state` table shape */
 export interface NewsItemState {
-  id?: string | number;
-  news_id?: string | number | null;
-  url?: string | null;
-  headline?: string | null;
-  visible?: boolean | null;
-  is_visible?: boolean | null;
-  hidden?: boolean | null;
-  enabled?: boolean | null;
+  news_id: string | number;
+  headline: string | null;
+  is_hidden: boolean;
 }
 
 export interface StockQuote {
@@ -75,14 +66,24 @@ export interface StockProfile {
   weburl?: string;
 }
 
+export interface StockNotePreview {
+  id: string;
+  title: string | null;
+  snippet: string;
+  sentiment: string | null;
+  target_price: number | null;
+}
+
 export interface StockData {
   symbol: string;
   name: string;
   nameAr?: string;
   sector: StockSector;
+  sortOrder: number;
   quote: StockQuote | null;
   profile: StockProfile | null;
   notesCount: number;
+  notePreviews: StockNotePreview[];
 }
 
 export interface MarketNewsItem {

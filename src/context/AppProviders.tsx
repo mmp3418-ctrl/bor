@@ -9,12 +9,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
+import { SETTINGS_FALLBACK, parsePlatformSettings } from "@/lib/settings";
 import { supabase } from "@/lib/supabase";
-import {
-  DEFAULT_NEWS_ENABLED,
-  DEFAULT_PLATFORM_NAME,
-  DEFAULT_USD_TO_LYD,
-} from "@/lib/constants";
 import type { Locale, PlatformSettings, ThemeMode } from "@/lib/types";
 import { t, type TranslationKey } from "@/i18n/translations";
 
@@ -31,29 +28,6 @@ interface AppContextValue {
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
-
-const SETTINGS_FALLBACK: PlatformSettings = {
-  platform_name: DEFAULT_PLATFORM_NAME,
-  usd_to_lyd: DEFAULT_USD_TO_LYD,
-  news_enabled: DEFAULT_NEWS_ENABLED,
-};
-
-function parseSettings(row: Record<string, unknown> | null | undefined): PlatformSettings {
-  if (!row) return SETTINGS_FALLBACK;
-  const name =
-    (row.platform_name as string) ||
-    (row.title as string) ||
-    (row.name as string) ||
-    DEFAULT_PLATFORM_NAME;
-  const rateRaw = row.usd_to_lyd ?? row.exchange_rate ?? row.usd_lyd;
-  const rate = typeof rateRaw === "number" ? rateRaw : Number(rateRaw);
-  const newsRaw = row.news_enabled ?? row.newsEnabled ?? row.enable_news;
-  return {
-    platform_name: name,
-    usd_to_lyd: Number.isFinite(rate) && rate > 0 ? rate : DEFAULT_USD_TO_LYD,
-    news_enabled: newsRaw === false || newsRaw === "false" ? false : true,
-  };
-}
 
 export function AppProviders({
   children,
@@ -86,37 +60,29 @@ export function AppProviders({
     window.localStorage.setItem("borsa-theme", theme);
   }, [locale, theme, hydrated]);
 
-  useEffect(() => {
-    let mounted = true;
-
-    async function loadSettings() {
-      try {
-        const { data } = await supabase.from("platform_settings").select("*").limit(1).maybeSingle();
-        if (mounted && data) setSettings(parseSettings(data as Record<string, unknown>));
-      } catch {
-        // keep fallback silently
-      }
+  const refreshSettings = useCallback(async () => {
+    try {
+      const { data } = await supabase
+        .from("platform_settings")
+        .select("id, platform_name, usd_to_lyd, news_enabled")
+        .eq("id", 1)
+        .maybeSingle();
+      if (data) setSettings(parsePlatformSettings(data as Record<string, unknown>));
+    } catch {
+      // keep current settings silently
     }
-
-    loadSettings();
-
-    const channel = supabase
-      .channel("platform_settings_realtime")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "platform_settings" },
-        (payload) => {
-          const next = (payload.new || payload.old) as Record<string, unknown> | undefined;
-          if (next) setSettings(parseSettings(next));
-        },
-      )
-      .subscribe();
-
-    return () => {
-      mounted = false;
-      supabase.removeChannel(channel);
-    };
   }, []);
+
+  useEffect(() => {
+    void refreshSettings();
+  }, [refreshSettings]);
+
+  useRealtimeRefresh({
+    channelName: "platform_settings_realtime",
+    tables: ["platform_settings"],
+    onRefresh: refreshSettings,
+    intervalMs: 30000,
+  });
 
   const setLocale = useCallback((next: Locale) => setLocaleState(next), []);
   const setTheme = useCallback((next: ThemeMode) => setThemeState(next), []);
