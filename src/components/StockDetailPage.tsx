@@ -146,7 +146,7 @@ export function StockDetailPage({
         <DataErrorBanner message={loadError ? tr("dataErrorGeneric") : null} onRetry={() => void refresh()} />
       </div>
 
-      <div className="glass-panel mt-6 overflow-hidden rounded-3xl p-5 sm:p-8">
+      <div className="relative z-10 mt-6 overflow-hidden rounded-3xl border border-[var(--border)] bg-white p-5 shadow-[var(--shadow-soft)] dark:bg-[#111923] sm:p-8">
         <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">

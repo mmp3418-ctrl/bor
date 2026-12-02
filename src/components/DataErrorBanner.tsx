@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useApp } from "@/context/AppProviders";
 
 const iconProps = { strokeWidth: 1.75, absoluteStrokeWidth: true as const };
@@ -26,14 +27,15 @@ export function DataErrorBanner({
           <p className="font-semibold">{tr("dataErrorTitle")}</p>
           <p className="mt-1 leading-relaxed opacity-90">{message}</p>
           {onRetry ? (
-            <button
+            <Button
               type="button"
+              size="sm"
               onClick={onRetry}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[var(--danger)] px-3 py-1.5 text-xs font-bold text-white transition hover:opacity-90"
+              className="mt-3 bg-[var(--danger)] hover:opacity-90"
             >
               <RefreshCw className="h-3.5 w-3.5" {...iconProps} />
               {tr("retry")}
-            </button>
+            </Button>
           ) : null}
         </div>
       </div>

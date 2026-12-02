@@ -1,11 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useForm, useWatch } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { RotateCcw, Search, X } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { MotionListItem, MotionSection } from "@/components/ui/motion";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useApp } from "@/context/AppProviders";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { SECTOR_KEYS } from "@/lib/constants";
 import { sectorLabel } from "@/lib/sectors";
+import {
+  stocksFilterDefaults,
+  stocksFilterSchema,
+  type StocksFilterValues,
+} from "@/lib/stocks-filter-schema";
 import type { StockData, StockFilter, StockSector, StockSort } from "@/lib/types";
 import { DataErrorBanner } from "./DataErrorBanner";
 import { StockCard } from "./StockCard";
@@ -33,10 +52,18 @@ export function StocksPage({
   const [stocks, setStocks] = useState(initialStocks);
   const [loadError, setLoadError] = useState<string | null>(initialError);
   const [refreshing, setRefreshing] = useState(false);
-  const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<StockFilter>("all");
-  const [sector, setSector] = useState<StockSector | "all">("all");
-  const [sort, setSort] = useState<StockSort>("default");
+
+  const form = useForm<StocksFilterValues>({
+    resolver: zodResolver(stocksFilterSchema),
+    defaultValues: stocksFilterDefaults,
+    mode: "onChange",
+  });
+
+  const values = useWatch({ control: form.control }) as StocksFilterValues;
+  const query = values?.query ?? "";
+  const filter = (values?.filter ?? "all") as StockFilter;
+  const sector = (values?.sector ?? "all") as StockSector | "all";
+  const sort = (values?.sort ?? "default") as StockSort;
 
   useEffect(() => {
     setStocks(initialStocks);
@@ -56,12 +83,14 @@ export function StocksPage({
       if (!res.ok || data.error) {
         setLoadError(tr("dataErrorGeneric"));
         if (data.error) console.error("[stocks refresh]", data.error);
+        toast.error(tr("dataErrorTitle"));
         return;
       }
       setLoadError(null);
     } catch (err) {
       console.error("[stocks refresh]", err);
       setLoadError(tr("dataErrorGeneric"));
+      toast.error(tr("dataErrorTitle"));
     } finally {
       setRefreshing(false);
     }
@@ -126,114 +155,127 @@ export function StocksPage({
     query.trim().length > 0 || filter !== "all" || sector !== "all" || sort !== "default";
 
   function resetFilters() {
-    setQuery("");
-    setFilter("all");
-    setSector("all");
-    setSort("default");
+    form.reset(stocksFilterDefaults);
   }
 
   return (
     <div className="mx-auto max-w-7xl overflow-x-clip px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
-      <div className="min-w-0 max-w-2xl">
-        <h1 className="text-3xl font-extrabold text-ink">{tr("stocksTitle")}</h1>
-        <p className="mt-2 text-sm text-muted-ink">{tr("stocksSubtitle")}</p>
-      </div>
+      <MotionSection className="min-w-0 max-w-2xl">
+        <h1 className="text-3xl font-extrabold text-[#0F172A] dark:text-[#F1F5F9]">
+          {tr("stocksTitle")}
+        </h1>
+        <p className="mt-2 text-sm text-[#475569] dark:text-[#94A3B8]">{tr("stocksSubtitle")}</p>
+      </MotionSection>
 
       <div className="mt-6">
         <DataErrorBanner message={loadError} onRetry={() => void refresh()} />
       </div>
 
-      <div className="glass-panel sticky top-[6.75rem] z-30 mt-8 space-y-4 overflow-hidden rounded-2xl p-4 md:top-[3.75rem] sm:p-5">
+      <Card variant="panel" padding="md" className="mt-8 space-y-6">
         <div className="relative min-w-0">
           <Search
-            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-soft-ink"
+            className="pointer-events-none absolute start-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B] dark:text-[#7C8EA3]"
             {...iconProps}
           />
           <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            {...form.register("query")}
             placeholder={tr("searchPlaceholder")}
-            className="w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] py-3 pe-10 ps-11 text-sm text-ink outline-none transition placeholder:text-soft-ink focus:border-[var(--primary)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_22%,transparent)]"
+            className="w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] py-3 pe-10 ps-11 text-sm text-[#0F172A] outline-none transition placeholder:text-[#64748B] focus:border-[var(--primary)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_22%,transparent)] dark:bg-[#0F1720] dark:text-[#F1F5F9] dark:placeholder:text-[#7C8EA3]"
           />
           {query ? (
             <button
               type="button"
-              onClick={() => setQuery("")}
+              onClick={() => form.setValue("query", "", { shouldValidate: true })}
               aria-label={tr("clearSearch")}
-              className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-ink transition hover:bg-[var(--surface-muted)] hover:text-ink"
+              className="absolute end-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-[#475569] transition hover:bg-white hover:text-[#0F172A] dark:text-[#94A3B8] dark:hover:bg-[#111923] dark:hover:text-[#F1F5F9]"
             >
               <X className="h-3.5 w-3.5" {...iconProps} />
             </button>
           ) : null}
         </div>
 
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {filters.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => setFilter(item.key)}
-              className={`max-w-full shrink-0 truncate rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                filter === item.key
-                  ? "bg-[var(--primary)] text-white"
-                  : "bg-[var(--surface-muted)] text-muted-ink hover:text-ink"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+        <Tabs
+          value={filter}
+          onValueChange={(value) =>
+            form.setValue("filter", value as StockFilter, { shouldValidate: true })
+          }
+        >
+          <TabsList>
+            {filters.map((item) => (
+              <TabsTrigger key={item.key} value={item.key}>
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <label className="block min-w-0 text-xs font-semibold text-muted-ink">
-            <span className="block truncate">{tr("sector")}</span>
-            <select
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="min-w-0 space-y-1.5">
+            <p className="truncate text-xs font-semibold text-[#475569] dark:text-[#94A3B8]">
+              {tr("sector")}
+            </p>
+            <Select
               value={sector}
-              onChange={(e) => setSector(e.target.value as StockSector | "all")}
-              className="mt-1.5 w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm font-medium text-ink outline-none focus:border-[var(--primary)]"
+              onValueChange={(value) =>
+                form.setValue("sector", value as StocksFilterValues["sector"], {
+                  shouldValidate: true,
+                })
+              }
             >
-              {SECTOR_KEYS.map((key) => (
-                <option key={key} value={key}>
-                  {sectorLabel(key, locale)}
-                </option>
-              ))}
-            </select>
-          </label>
+              <SelectTrigger aria-label={tr("sector")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SECTOR_KEYS.map((key) => (
+                  <SelectItem key={key} value={key}>
+                    {sectorLabel(key, locale)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-          <label className="block min-w-0 text-xs font-semibold text-muted-ink">
-            <span className="block truncate">{tr("sortLabel")}</span>
-            <select
+          <div className="min-w-0 space-y-1.5">
+            <p className="truncate text-xs font-semibold text-[#475569] dark:text-[#94A3B8]">
+              {tr("sortLabel")}
+            </p>
+            <Select
               value={sort}
-              onChange={(e) => setSort(e.target.value as StockSort)}
-              className="mt-1.5 w-full min-w-0 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-sm font-medium text-ink outline-none focus:border-[var(--primary)]"
+              onValueChange={(value) =>
+                form.setValue("sort", value as StocksFilterValues["sort"], {
+                  shouldValidate: true,
+                })
+              }
             >
-              <option value="default">{tr("sortDefault")}</option>
-              <option value="price_desc">{tr("sortPriceDesc")}</option>
-              <option value="gainers">{tr("sortGainers")}</option>
-              <option value="losers">{tr("sortLosers")}</option>
-            </select>
-          </label>
+              <SelectTrigger aria-label={tr("sortLabel")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="default">{tr("sortDefault")}</SelectItem>
+                <SelectItem value="price_desc">{tr("sortPriceDesc")}</SelectItem>
+                <SelectItem value="gainers">{tr("sortGainers")}</SelectItem>
+                <SelectItem value="losers">{tr("sortLosers")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
         </div>
 
         {filtersActive ? (
           <div className="flex justify-end border-t border-[var(--border)] pt-3">
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--secondary-soft)] px-3 py-1.5 text-xs font-bold text-[var(--secondary)] transition hover:opacity-90"
-            >
+            <Button type="button" variant="secondary" size="sm" onClick={resetFilters}>
               <RotateCcw className="h-3.5 w-3.5" {...iconProps} />
               {tr("resetFilters")}
-            </button>
+            </Button>
           </div>
         ) : null}
-      </div>
+      </Card>
 
-      <div className="mt-3 mb-4 flex min-w-0 items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5">
-        <p className="min-w-0 text-sm font-mono-nums text-muted-ink">
+      <div className="my-4 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5">
+        <p className="min-w-0 text-sm font-mono-nums tabular-nums text-[#475569] dark:text-[#94A3B8]">
           {tr("resultsShowing")}{" "}
           <span className="font-bold text-[var(--primary)]">{filtered.length}</span>{" "}
-          {tr("resultsOf")} <span className="font-bold text-ink">{stocks.length}</span>{" "}
+          {tr("resultsOf")}{" "}
+          <span className="font-bold text-[#0F172A] dark:text-[#F1F5F9]">{stocks.length}</span>{" "}
           {tr("resultsStocks")}
         </p>
       </div>
@@ -241,21 +283,23 @@ export function StocksPage({
       {loadError && stocks.length === 0 ? null : refreshing && stocks.length === 0 ? (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {Array.from({ length: 6 }).map((_, i) => (
-            <StockCardSkeleton key={i} />
+            <div key={i} className="min-w-0">
+              <StockCardSkeleton />
+            </div>
           ))}
         </div>
       ) : stocks.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-6 py-12 text-center">
-          <p className="text-sm text-muted-ink">{tr("emptyActiveStocks")}</p>
+          <p className="text-sm text-[#475569] dark:text-[#94A3B8]">{tr("emptyActiveStocks")}</p>
         </div>
       ) : filtered.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-ink">{tr("noStocks")}</p>
+        <p className="py-8 text-center text-sm text-[#475569] dark:text-[#94A3B8]">{tr("noStocks")}</p>
       ) : (
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((stock) => (
-            <div key={stock.symbol} className="min-w-0">
+            <MotionListItem key={stock.symbol}>
               <StockCard stock={stock} />
-            </div>
+            </MotionListItem>
           ))}
         </div>
       )}

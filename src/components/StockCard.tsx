@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { FileText, StickyNote } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { useApp } from "@/context/AppProviders";
 import { formatPrice, toLyd } from "@/lib/format";
 import { normalizeSentiment } from "@/lib/notes";
 import { sectorLabel } from "@/lib/sectors";
+import { cn } from "@/lib/utils";
 import type { StockData } from "@/lib/types";
 import { ChangeBadge } from "./ChangeBadge";
 
@@ -22,7 +25,7 @@ function sentimentLabel(
   return sentiment?.trim() || tr("note");
 }
 
-export function StockCard({ stock }: { stock: StockData }) {
+export function StockCard({ stock, className }: { stock: StockData; className?: string }) {
   const { locale, settings, tr } = useApp();
   const quote = stock.quote;
   const lyd = toLyd(quote?.current, settings.usd_to_lyd);
@@ -37,102 +40,123 @@ export function StockCard({ stock }: { stock: StockData }) {
   ];
 
   return (
-    <Link
-      href={`/stocks/${stock.symbol}`}
-      className="surface-card group block min-w-0 overflow-hidden rounded-2xl p-4 transition hover:border-[color-mix(in_srgb,var(--primary)_42%,var(--border))] sm:p-5"
+    <Card
+      variant="solid"
+      padding="md"
+      className={cn(
+        "group transition hover:border-[color-mix(in_srgb,var(--primary)_42%,var(--border))]",
+        className,
+      )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span
-              dir="ltr"
-              className="ltr-clip max-w-[7rem] rounded-md bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-bold tracking-wide text-ink"
+      <Link href={`/stocks/${stock.symbol}`} className="block min-w-0 focus:outline-none">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <Badge
+                dir="ltr"
+                variant="default"
+                className="max-w-[7rem] truncate text-start text-xs font-bold tracking-wide"
+              >
+                {stock.symbol}
+              </Badge>
+              <Badge variant="primary" className="max-w-full truncate">
+                {sectorLabel(stock.sector, locale)}
+              </Badge>
+            </div>
+            <h3
+              dir={hasArabicName ? "rtl" : "ltr"}
+              className="block min-w-0 truncate text-start text-base font-bold text-[#0F172A] transition group-hover:text-[var(--primary)] dark:text-[#F1F5F9]"
             >
-              {stock.symbol}
-            </span>
-            <span className="inline-flex max-w-full truncate rounded-md bg-[var(--primary-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--primary)]">
-              {sectorLabel(stock.sector, locale)}
-            </span>
+              {displayName}
+            </h3>
+            {hasArabicName ? (
+              <span
+                dir="ltr"
+                className="block min-w-0 truncate text-start text-xs text-[#475569] dark:text-[#94A3B8]"
+              >
+                {stock.name}
+              </span>
+            ) : null}
           </div>
-          <h3
-            dir={hasArabicName ? "rtl" : "ltr"}
-            className={`mt-2 min-w-0 text-base font-bold text-ink transition group-hover:text-[var(--primary)] ${
-              hasArabicName ? "truncate text-start" : "ltr-clip"
-            }`}
-          >
-            {displayName}
-          </h3>
-          {hasArabicName ? (
-            <p dir="ltr" className="ltr-clip mt-0.5 text-xs text-muted-ink">
-              {stock.name}
-            </p>
-          ) : null}
-        </div>
-        <div className="shrink-0 pt-0.5">
           <ChangeBadge change={quote?.change} percent={quote?.percentChange} locale={locale} />
         </div>
-      </div>
 
-      <div className="mt-5 grid grid-cols-2 gap-4 border-y border-[var(--border)] py-3">
-        <div className="min-w-0 space-y-1 py-2">
-          <p className="text-[11px] font-medium text-muted-ink">{tr("priceUsd")}</p>
-          <p dir="ltr" className="ltr-clip text-xl font-bold font-mono-nums text-ink">
-            ${formatPrice(quote?.current, locale)}
-          </p>
-        </div>
-        <div className="min-w-0 space-y-1 py-2 text-end">
-          <p className="text-[11px] font-medium text-muted-ink">{tr("priceLyd")}</p>
-          <p dir="ltr" className="ltr-clip text-base font-semibold font-mono-nums text-[var(--primary)]">
-            {formatPrice(lyd, locale)}{" "}
-            <span className="text-xs font-medium">{tr("exchangeSuffix")}</span>
-          </p>
-        </div>
-      </div>
-
-      <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--border)] sm:grid-cols-4">
-        {metrics.map((metric) => (
-          <div key={metric.label} className="min-w-0 bg-[var(--surface)] px-2.5 py-2.5">
-            <p className="truncate text-[10px] font-medium text-muted-ink">{metric.label}</p>
-            <p dir="ltr" className="ltr-clip mt-1 text-xs font-semibold font-mono-nums text-ink">
-              ${formatPrice(metric.value, locale)}
+        <div className="mt-5 grid grid-cols-2 gap-4">
+          <div className="min-w-0 space-y-1.5">
+            <p className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
+              {tr("priceUsd")}
+            </p>
+            <p
+              dir="ltr"
+              className="block truncate text-start text-xl font-bold font-mono-nums tabular-nums text-[#0F172A] dark:text-[#F1F5F9]"
+            >
+              ${formatPrice(quote?.current, locale)}
             </p>
           </div>
-        ))}
-      </div>
-
-      {stock.notesCount > 0 || stock.notePreviews.length > 0 ? (
-        <div className="mt-4 min-w-0 space-y-2 rounded-xl border border-[color-mix(in_srgb,var(--secondary)_22%,var(--border))] bg-[var(--secondary-soft)] p-3">
-          <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-[var(--secondary)]">
-            <StickyNote className="h-3.5 w-3.5 shrink-0" {...iconProps} />
-            <span className="truncate">
-              {tr("notesPreview")}
-              {stock.notesCount > 0 ? ` · ${stock.notesCount}` : null}
-            </span>
+          <div className="min-w-0 space-y-1.5 text-end">
+            <p className="text-[11px] font-medium text-[#475569] dark:text-[#94A3B8]">
+              {tr("priceLyd")}
+            </p>
+            <p
+              dir="ltr"
+              className="block truncate text-start text-base font-semibold font-mono-nums tabular-nums text-[var(--primary)] sm:text-end"
+            >
+              {formatPrice(lyd, locale)}{" "}
+              <span className="text-xs font-medium">{tr("exchangeSuffix")}</span>
+            </p>
           </div>
-          {stock.notePreviews.map((preview) => (
-            <div key={preview.id} className="min-w-0">
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="inline-flex min-w-0 items-center gap-1 text-[10px] font-bold tracking-wide text-[var(--secondary)]">
-                  <FileText className="h-3 w-3 shrink-0" {...iconProps} />
-                  <span className="truncate">{sentimentLabel(preview.sentiment, tr)}</span>
-                </span>
-                {preview.target_price != null ? (
-                  <span
-                    dir="ltr"
-                    className="text-[10px] font-semibold font-mono-nums text-muted-ink"
-                  >
-                    {tr("targetPrice")}: ${formatPrice(preview.target_price, locale)}
-                  </span>
-                ) : null}
-              </div>
-              <p className="mt-0.5 line-clamp-2 break-words text-xs leading-relaxed text-ink">
-                {preview.title ? `${preview.title}: ` : ""}
-                {preview.snippet}
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-[var(--border)] pt-4 sm:grid-cols-4">
+          {metrics.map((metric) => (
+            <div key={metric.label} className="min-w-0">
+              <p className="truncate text-[10px] font-medium text-[#475569] dark:text-[#94A3B8]">
+                {metric.label}
+              </p>
+              <p
+                dir="ltr"
+                className="mt-1 block truncate text-start text-xs font-semibold font-mono-nums tabular-nums text-[#0F172A] dark:text-[#F1F5F9]"
+              >
+                ${formatPrice(metric.value, locale)}
               </p>
             </div>
           ))}
         </div>
-      ) : null}
-    </Link>
+
+        {stock.notesCount > 0 || stock.notePreviews.length > 0 ? (
+          <div className="mt-4 min-w-0 space-y-2 rounded-xl border border-[color-mix(in_srgb,var(--secondary)_22%,var(--border))] bg-[var(--secondary-soft)] p-3">
+            <div className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-[var(--secondary)]">
+              <StickyNote className="h-3.5 w-3.5 shrink-0" {...iconProps} />
+              <span className="truncate">
+                {tr("notesPreview")}
+                {stock.notesCount > 0 ? ` · ${stock.notesCount}` : null}
+              </span>
+            </div>
+            {stock.notePreviews.map((preview) => (
+              <div key={preview.id} className="min-w-0">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1 text-[10px] font-bold tracking-wide text-[var(--secondary)]">
+                    <FileText className="h-3 w-3 shrink-0" {...iconProps} />
+                    <span className="truncate">{sentimentLabel(preview.sentiment, tr)}</span>
+                  </span>
+                  {preview.target_price != null ? (
+                    <span
+                      dir="ltr"
+                      className="text-[10px] font-semibold font-mono-nums tabular-nums text-[#475569] dark:text-[#94A3B8]"
+                    >
+                      {tr("targetPrice")}: ${formatPrice(preview.target_price, locale)}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="mt-0.5 line-clamp-2 break-words text-xs leading-relaxed text-[#0F172A] dark:text-[#F1F5F9]">
+                  {preview.title ? `${preview.title}: ` : ""}
+                  {preview.snippet}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </Link>
+    </Card>
   );
 }

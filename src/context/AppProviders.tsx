@@ -13,6 +13,7 @@ import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { SETTINGS_FALLBACK, parsePlatformSettings } from "@/lib/settings";
 import { supabase } from "@/lib/supabase";
 import type { Locale, PlatformSettings, ThemeMode } from "@/lib/types";
+import { AppToaster } from "@/components/ui/toaster";
 import { t, type TranslationKey } from "@/i18n/translations";
 
 interface AppContextValue {
@@ -113,7 +114,12 @@ export function AppProviders({
     [locale, theme, settings, setLocale, setTheme, toggleTheme, toggleLocale],
   );
 
-  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+  return (
+    <AppContext.Provider value={value}>
+      {children}
+      <AppToaster />
+    </AppContext.Provider>
+  );
 }
 
 export function useApp() {
