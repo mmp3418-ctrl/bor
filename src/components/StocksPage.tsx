@@ -6,11 +6,19 @@ import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import { SECTOR_KEYS } from "@/lib/constants";
 import { sectorLabel } from "@/lib/sectors";
 import type { StockData, StockFilter, StockSector, StockSort } from "@/lib/types";
+import { DataErrorBanner } from "./DataErrorBanner";
 import { StockCard } from "./StockCard";
 
-export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
+export function StocksPage({
+  initialStocks,
+  initialError = null,
+}: {
+  initialStocks: StockData[];
+  initialError?: string | null;
+}) {
   const { tr, locale } = useApp();
   const [stocks, setStocks] = useState(initialStocks);
+  const [loadError, setLoadError] = useState<string | null>(initialError);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StockFilter>("all");
   const [sector, setSector] = useState<StockSector | "all">("all");
@@ -18,18 +26,25 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
 
   useEffect(() => {
     setStocks(initialStocks);
-  }, [initialStocks]);
+    setLoadError(initialError ? tr("dataErrorGeneric") : null);
+  }, [initialStocks, initialError, tr]);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/stocks", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { stocks?: StockData[] };
+      const data = (await res.json()) as { stocks?: StockData[]; error?: string | null };
       if (Array.isArray(data.stocks)) setStocks(data.stocks);
-    } catch {
-      // silent
+      if (!res.ok || data.error) {
+        setLoadError(tr("dataErrorGeneric"));
+        if (data.error) console.error("[stocks refresh]", data.error);
+        return;
+      }
+      setLoadError(null);
+    } catch (err) {
+      console.error("[stocks refresh]", err);
+      setLoadError(tr("dataErrorGeneric"));
     }
-  }, []);
+  }, [tr]);
 
   useRealtimeRefresh({
     channelName: "stocks_realtime",
@@ -102,6 +117,10 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
       <div className="max-w-2xl">
         <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white">{tr("stocksTitle")}</h1>
         <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{tr("stocksSubtitle")}</p>
+      </div>
+
+      <div className="mt-6">
+        <DataErrorBanner message={loadError} onRetry={() => void refresh()} />
       </div>
 
       <div className="mt-8 space-y-4 rounded-2xl border border-slate-200 bg-white/80 p-4 dark:border-slate-800 dark:bg-slate-900/70 sm:p-5">
@@ -191,7 +210,7 @@ export function StocksPage({ initialStocks }: { initialStocks: StockData[] }) {
         </div>
       </div>
 
-      {stocks.length === 0 ? (
+      {loadError && stocks.length === 0 ? null : stocks.length === 0 ? (
         <div className="mt-12 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/50">
           <p className="text-sm text-slate-500 dark:text-slate-400">{tr("emptyActiveStocks")}</p>
         </div>

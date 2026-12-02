@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useApp } from "@/context/AppProviders";
 import { useRealtimeRefresh } from "@/hooks/useRealtimeRefresh";
 import type { StockData } from "@/lib/types";
+import { DataErrorBanner } from "./DataErrorBanner";
 import { StockCard } from "./StockCard";
 
 function pickFeatured(stocks: StockData[]): StockData[] {
@@ -16,24 +17,38 @@ function pickFeatured(stocks: StockData[]): StockData[] {
     .slice(0, 4);
 }
 
-export function HomePage({ featured }: { featured: StockData[] }) {
+export function HomePage({
+  featured,
+  initialError = null,
+}: {
+  featured: StockData[];
+  initialError?: string | null;
+}) {
   const { tr, settings } = useApp();
   const [movers, setMovers] = useState(featured);
+  const [loadError, setLoadError] = useState<string | null>(initialError);
 
   useEffect(() => {
     setMovers(featured);
-  }, [featured]);
+    setLoadError(initialError ? tr("dataErrorGeneric") : null);
+  }, [featured, initialError, tr]);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch("/api/stocks", { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { stocks?: StockData[] };
+      const data = (await res.json()) as { stocks?: StockData[]; error?: string | null };
       if (Array.isArray(data.stocks)) setMovers(pickFeatured(data.stocks));
-    } catch {
-      // silent
+      if (!res.ok || data.error) {
+        setLoadError(tr("dataErrorGeneric"));
+        if (data.error) console.error("[home refresh]", data.error);
+        return;
+      }
+      setLoadError(null);
+    } catch (err) {
+      console.error("[home refresh]", err);
+      setLoadError(tr("dataErrorGeneric"));
     }
-  }, []);
+  }, [tr]);
 
   useRealtimeRefresh({
     channelName: "home_stocks_realtime",
@@ -110,7 +125,11 @@ export function HomePage({ featured }: { featured: StockData[] }) {
           </Link>
         </div>
 
-        {movers.length === 0 ? (
+        <div className="mb-5">
+          <DataErrorBanner message={loadError} onRetry={() => void refresh()} />
+        </div>
+
+        {loadError && movers.length === 0 ? null : movers.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/50">
             <p className="text-sm text-slate-500 dark:text-slate-400">{tr("emptyActiveStocks")}</p>
           </div>

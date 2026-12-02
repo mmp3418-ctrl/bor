@@ -13,7 +13,7 @@ import {
 import { toNotePreview } from "./notes";
 import { getCuratedMeta, resolveSector } from "./sectors";
 import { parsePlatformSettings } from "./settings";
-import { safeMaybeRow, safeRows } from "./safe-query";
+import { queryMaybeRow, queryRows } from "./safe-query";
 import { normalizeSymbol } from "./symbol";
 import { supabase } from "./supabase";
 import type {
@@ -27,9 +27,17 @@ import type {
   StockSector,
 } from "./types";
 
-/** Exact schema: only `is_active === true`. */
-export function isStockActive(row: StockRow): boolean {
-  return row.is_active === true;
+export class DataLoadError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "DataLoadError";
+  }
+}
+
+/** Accept real boolean true and common serialized forms from PostgREST. */
+export function isStockActive(row: { is_active?: unknown }): boolean {
+  const v = row.is_active;
+  return v === true || v === 1 || v === "true" || v === "TRUE" || v === "t" || v === "1";
 }
 
 function resolveStockName(row: StockRow | undefined, symbol: string, profileName?: string): string {
@@ -46,51 +54,17 @@ function createdAtMs(value: string | null | undefined): number {
   return Number.isFinite(ms) ? ms : 0;
 }
 
-export async function getPlatformSettings(): Promise<PlatformSettings> {
-  const data = await safeMaybeRow(
-    supabase
-      .from("platform_settings")
-      .select("id, platform_name, usd_to_lyd, news_enabled")
-      .eq("id", 1)
-      .maybeSingle(),
-  );
-
-  if (!data) {
-    return {
-      id: 1,
-      platform_name: DEFAULT_PLATFORM_NAME,
-      usd_to_lyd: DEFAULT_USD_TO_LYD,
-      news_enabled: DEFAULT_NEWS_ENABLED,
-    };
-  }
-
-  return parsePlatformSettings(data as Record<string, unknown>);
-}
-
-/**
- * Active Admin stocks only.
- * Order: sort_order ASC, then created_at DESC.
- * Empty when zero `is_active === true` rows.
- */
-export async function getActiveStocks(): Promise<StockRow[]> {
-  const data = await safeRows(
-    supabase
-      .from("stocks")
-      .select("id, symbol, name, sector, is_active, sort_order, created_at")
-      .eq("is_active", true)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false }),
-  );
-
-  if (data.length === 0) return [];
-
-  return (data as StockRow[])
-    .filter((row) => row.is_active === true && !!normalizeSymbol(row.symbol))
+function normalizeStockRows(rows: Record<string, unknown>[]): StockRow[] {
+  return rows
+    .filter((row) => isStockActive(row) && !!normalizeSymbol(String(row.symbol || "")))
     .map((row) => ({
-      ...row,
-      symbol: normalizeSymbol(row.symbol),
-      sort_order: typeof row.sort_order === "number" ? row.sort_order : 0,
-      created_at: row.created_at ?? null,
+      id: (row.id as string | number) ?? normalizeSymbol(String(row.symbol || "")),
+      symbol: normalizeSymbol(String(row.symbol || "")),
+      name: (row.name as string | null) ?? null,
+      sector: (row.sector as string | null) ?? null,
+      is_active: true,
+      sort_order: typeof row.sort_order === "number" ? row.sort_order : Number(row.sort_order) || 0,
+      created_at: (row.created_at as string | null) ?? null,
     }))
     .sort((a, b) => {
       const byOrder = (a.sort_order ?? 0) - (b.sort_order ?? 0);
@@ -99,7 +73,83 @@ export async function getActiveStocks(): Promise<StockRow[]> {
     });
 }
 
-/** Empty `stock_notes` (0 rows) is normal — returns []. */
+export async function getPlatformSettings(): Promise<PlatformSettings> {
+  const { data, error } = await queryMaybeRow<Record<string, unknown>>(
+    "platform_settings",
+    supabase
+      .from("platform_settings")
+      .select("id, platform_name, usd_to_lyd, news_enabled")
+      .eq("id", 1)
+      .maybeSingle(),
+  );
+
+  // Missing settings row is fine → fallbacks. Real query failure still falls back but is logged.
+  if (error || !data) {
+    return {
+      id: 1,
+      platform_name: DEFAULT_PLATFORM_NAME,
+      usd_to_lyd: DEFAULT_USD_TO_LYD,
+      news_enabled: DEFAULT_NEWS_ENABLED,
+    };
+  }
+
+  return parsePlatformSettings(data);
+}
+
+/**
+ * Active Admin stocks only.
+ * Order: sort_order ASC, then created_at DESC.
+ * Throws DataLoadError on real Supabase failures (empty active list is not an error).
+ */
+export async function getActiveStocks(): Promise<StockRow[]> {
+  // Prefer boolean filter; if it fails (schema/type issues), fall back to full read + client filter.
+  const primary = await queryRows<Record<string, unknown>>(
+    "stocks.active",
+    supabase
+      .from("stocks")
+      .select("id, symbol, name, sector, is_active, sort_order, created_at")
+      .eq("is_active", true),
+  );
+
+  if (!primary.error) {
+    return normalizeStockRows(primary.data);
+  }
+
+  // Retry without created_at (column may be absent in some schemas)
+  const withoutCreatedAt = await queryRows<Record<string, unknown>>(
+    "stocks.active.no_created_at",
+    supabase
+      .from("stocks")
+      .select("id, symbol, name, sector, is_active, sort_order")
+      .eq("is_active", true),
+  );
+
+  if (!withoutCreatedAt.error) {
+    return normalizeStockRows(withoutCreatedAt.data);
+  }
+
+  // Last resort: read all rows and filter client-side for truthy is_active
+  const allRows = await queryRows<Record<string, unknown>>(
+    "stocks.all",
+    supabase.from("stocks").select("id, symbol, name, sector, is_active, sort_order, created_at"),
+  );
+
+  if (allRows.error) {
+    // Try star select as absolute fallback
+    const star = await queryRows<Record<string, unknown>>(
+      "stocks.star",
+      supabase.from("stocks").select("*"),
+    );
+    if (star.error) {
+      throw new DataLoadError(star.error);
+    }
+    return normalizeStockRows(star.data);
+  }
+
+  return normalizeStockRows(allRows.data);
+}
+
+/** Empty `stock_notes` (0 rows) is normal — returns []. Real failures throw. */
 export async function getStockNotes(symbol?: string): Promise<StockNote[]> {
   let query = supabase
     .from("stock_notes")
@@ -110,21 +160,22 @@ export async function getStockNotes(symbol?: string): Promise<StockNote[]> {
     query = query.ilike("symbol", normalizeSymbol(symbol));
   }
 
-  const data = await safeRows(query);
+  const { data, error } = await queryRows<StockNote>("stock_notes", query);
+  if (error) {
+    // Notes are secondary: log already happened; return [] so stock page still loads
+    return [];
+  }
+
   if (!symbol) {
-    return (data as StockNote[]).map((note) => ({
-      ...note,
-      symbol: normalizeSymbol(note.symbol),
-    }));
+    return data.map((note) => ({ ...note, symbol: normalizeSymbol(note.symbol) }));
   }
 
   const upper = normalizeSymbol(symbol);
-  return (data as StockNote[])
+  return data
     .map((note) => ({ ...note, symbol: normalizeSymbol(note.symbol) }))
     .filter((note) => note.symbol === upper);
 }
 
-/** Empty notes table → empty maps, never an error state. */
 export async function getNotesBySymbolMap(
   symbols: string[],
 ): Promise<Record<string, StockNote[]>> {
@@ -135,14 +186,17 @@ export async function getNotesBySymbolMap(
 
   if (symbols.length === 0) return map;
 
-  const data = await safeRows(
+  const { data, error } = await queryRows<StockNote>(
+    "stock_notes.map",
     supabase
       .from("stock_notes")
       .select("id, symbol, title, content, sentiment, target_price, created_at")
       .order("created_at", { ascending: false }),
   );
 
-  for (const note of data as StockNote[]) {
+  if (error) return map;
+
+  for (const note of data) {
     const key = normalizeSymbol(note.symbol);
     if (!key || !(key in map)) continue;
     map[key].push({ ...note, symbol: key });
@@ -150,17 +204,16 @@ export async function getNotesBySymbolMap(
   return map;
 }
 
-/**
- * Empty `news_items_state` means nothing is hidden.
- * 0 rows is success — show all fetched news when news is enabled.
- */
 export async function getHiddenNewsIds(): Promise<Set<string>> {
   const hidden = new Set<string>();
-  const data = await safeRows(
+  const { data, error } = await queryRows<NewsItemState>(
+    "news_items_state.hidden",
     supabase.from("news_items_state").select("news_id, headline, is_hidden").eq("is_hidden", true),
   );
 
-  for (const raw of data as NewsItemState[]) {
+  if (error) return hidden;
+
+  for (const raw of data) {
     if (raw.is_hidden !== true) continue;
     if (raw.news_id != null) hidden.add(String(raw.news_id));
     if (raw.headline) hidden.add(raw.headline.trim().toLowerCase());

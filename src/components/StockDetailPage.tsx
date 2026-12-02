@@ -9,6 +9,7 @@ import { noteBody, normalizeSentiment } from "@/lib/notes";
 import { sectorLabel } from "@/lib/sectors";
 import type { StockData, StockNote } from "@/lib/types";
 import { ChangeBadge } from "./ChangeBadge";
+import { DataErrorBanner } from "./DataErrorBanner";
 import { MetricCard } from "./MetricCard";
 
 function sentimentLabel(
@@ -26,37 +27,51 @@ export function StockDetailPage({
   symbol,
   initialStock,
   initialNotes,
+  initialError = null,
 }: {
   symbol: string;
   initialStock: StockData | null;
   initialNotes: StockNote[];
+  initialError?: string | null;
 }) {
   const { locale, settings, tr } = useApp();
   const [stock, setStock] = useState(initialStock);
   const [notes, setNotes] = useState(initialNotes);
+  const [loadError, setLoadError] = useState<string | null>(initialError);
 
   useEffect(() => {
     setStock(initialStock);
     setNotes(initialNotes);
-  }, [initialStock, initialNotes]);
+    setLoadError(initialError ? tr("dataErrorGeneric") : null);
+  }, [initialStock, initialNotes, initialError, tr]);
 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch(`/api/stocks/${encodeURIComponent(symbol)}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as { stock?: StockData | null; notes?: StockNote[] };
+      const data = (await res.json()) as {
+        stock?: StockData | null;
+        notes?: StockNote[];
+        error?: string | null;
+      };
       if (data.stock !== undefined) setStock(data.stock);
       if (Array.isArray(data.notes)) {
         setNotes(
           data.notes.filter(
-            (note) => String(note.symbol || "").toUpperCase() === symbol.toUpperCase(),
+            (note) => String(note.symbol || "").trim().toUpperCase() === symbol.toUpperCase(),
           ),
         );
       }
-    } catch {
-      // silent
+      if (!res.ok || data.error) {
+        setLoadError(tr("dataErrorGeneric"));
+        if (data.error) console.error("[stock detail refresh]", data.error);
+        return;
+      }
+      setLoadError(null);
+    } catch (err) {
+      console.error("[stock detail refresh]", err);
+      setLoadError(tr("dataErrorGeneric"));
     }
-  }, [symbol]);
+  }, [symbol, tr]);
 
   useRealtimeRefresh({
     channelName: `stock_detail_${symbol}`,
@@ -68,14 +83,19 @@ export function StockDetailPage({
 
   if (!stock) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-16 text-center sm:px-6">
-        <p className="text-slate-600 dark:text-slate-300">{tr("stockNotFound")}</p>
-        <Link
-          href="/stocks"
-          className="mt-4 inline-block text-sm font-semibold text-teal-700 dark:text-teal-300"
-        >
-          {tr("backToStocks")}
-        </Link>
+      <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+        <DataErrorBanner message={loadError ? tr("dataErrorGeneric") : null} onRetry={() => void refresh()} />
+        {!loadError ? (
+          <p className="mt-6 text-center text-slate-600 dark:text-slate-300">{tr("stockNotFound")}</p>
+        ) : null}
+        <div className="mt-4 text-center">
+          <Link
+            href="/stocks"
+            className="inline-block text-sm font-semibold text-teal-700 dark:text-teal-300"
+          >
+            {tr("backToStocks")}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -88,6 +108,10 @@ export function StockDetailPage({
       <Link href="/stocks" className="text-sm font-semibold text-teal-700 dark:text-teal-300">
         ← {tr("backToStocks")}
       </Link>
+
+      <div className="mt-4">
+        <DataErrorBanner message={loadError ? tr("dataErrorGeneric") : null} onRetry={() => void refresh()} />
+      </div>
 
       <div className="mt-6 rounded-3xl border border-slate-200 bg-gradient-to-br from-white to-teal-50/40 p-6 dark:border-slate-800 dark:from-slate-900 dark:to-teal-950/20 sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
